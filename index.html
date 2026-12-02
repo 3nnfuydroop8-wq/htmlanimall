@@ -115,29 +115,6 @@
       opacity: 1;
     }
 
-    /* 確認用スライダー（約半分のスケール） */
-    /* 距離メーター（画面下中央・画面横幅の約1/3） */
-    .meter-wrap {
-      position: absolute;
-      left: 50%;
-      bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));
-      transform: translateX(-50%);
-      width: min(42vw, 380px);
-      min-width: 190px;
-      pointer-events: none;
-    }
-
-    .meter {
-      width: 100%;
-      height: auto;
-      display: block;
-      overflow: visible;
-    }
-
-    .meter-fill {
-      transition: stroke-dashoffset 220ms cubic-bezier(.2, .8, .2, 1);
-    }
-
     .hint {
       position: absolute;
       left: 50%;
@@ -166,6 +143,31 @@
       pointer-events: none;
     }
 
+    .stats-row {
+      position: absolute;
+      right: max(14px, env(safe-area-inset-right));
+      top: max(12px, env(safe-area-inset-top));
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .stats-row .mask-stats { position: static; }
+
+    .gyro-stats {
+      padding: 8px 11px;
+      color: #fff;
+      background: #152319bd;
+      border: 1px solid #ffffff30;
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+    }
+
     @media (orientation: portrait) {
       .hint::after { content: " 画面を横向きにしてください"; }
     }
@@ -183,17 +185,13 @@
     </div>
 
     <div id="hint" class="hint">カメラを開始すると草原に人物を合成します</div>
-    <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
+    <div class="stats-row">
+      <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
+      <output id="gyroStats" class="gyro-stats" aria-live="polite">ジャイロ: 許可待ち<br>X: --　Y: --　Z: -- °/秒</output>
+    </div>
 
     <div class="animal-wrap">
       <img id="animal" class="animal" alt="選択された動物">
-    </div>
-
-    <div class="meter-wrap" aria-label="人物サイズメーター">
-      <svg class="meter" viewBox="0 0 300 160" role="img" aria-label="人物の大きさを表す半円ゲージ">
-        <path d="M 20 150 A 130 130 0 0 1 280 150" fill="none" stroke="#c4c7ce" stroke-width="40"></path>
-        <path id="meterFill" class="meter-fill" d="M 20 150 A 130 130 0 0 1 280 150" pathLength="100" fill="none" stroke="#ff6600" stroke-width="40" stroke-dasharray="100 100" stroke-dashoffset="100"></path>
-      </svg>
     </div>
 
   </main>
@@ -209,9 +207,9 @@
     const ctx = canvas.getContext("2d", { alpha: true });
     const cameraButton = document.querySelector("#cameraButton");
     const animal = document.querySelector("#animal");
-    const meterFill = document.querySelector("#meterFill");
     const hint = document.querySelector("#hint");
     const maskStats = document.querySelector("#maskStats");
+    const gyroStats = document.querySelector("#gyroStats");
 
     const animals = [
       ["1cat.png", "ねこ"],
@@ -233,6 +231,7 @@
     let smoothedPersonProgress = 0;
     let unitySocket;
     let animalChangeTimer;
+    let gyroListenerAdded = false;
 
     const MIN_PERSON_OCCUPANCY = 0.02;
     const MAX_PERSON_OCCUPANCY = 0.85;
@@ -322,8 +321,6 @@
         }
       }
       updateBackground(smoothedPersonProgress);
-      updateMeter(smoothedPersonProgress);
-
       if (index === selected) return smoothedPersonProgress;
 
       selected = index;
@@ -351,10 +348,6 @@
       const stage = document.querySelector(".stage");
       stage.style.setProperty("--grass-height", `${20 + progress * 50}%`);
       stage.style.setProperty("--sky-height", `${100 - progress * 70}%`);
-    }
-
-    function updateMeter(progress) {
-      meterFill.style.strokeDashoffset = `${(100 - progress * 100).toFixed(1)}`;
     }
 
     function resize() {
@@ -392,6 +385,35 @@
 
     async function startCamera() {
       cameraButton.disabled = true;
+
+      if (typeof DeviceMotionEvent !== "undefined" &&
+          typeof DeviceMotionEvent.requestPermission === "function") {
+        try {
+          const permission = await DeviceMotionEvent.requestPermission();
+          if (permission !== "granted") {
+            gyroStats.innerHTML = "ジャイロ: 許可されていません<br>X: --　Y: --　Z: -- °/秒";
+          }
+        } catch (error) {
+          gyroStats.innerHTML = "ジャイロ: 許可エラー<br>X: --　Y: --　Z: -- °/秒";
+          console.warn("ジャイロセンサーの許可を取得できませんでした。", error);
+        }
+      }
+
+      if (typeof DeviceMotionEvent === "undefined") {
+        gyroStats.innerHTML = "ジャイロ: 非対応<br>X: --　Y: --　Z: -- °/秒";
+      } else if (!gyroListenerAdded) {
+        addEventListener("devicemotion", event => {
+          const rate = event.rotationRate;
+          if (!rate || rate.alpha === null || rate.beta === null || rate.gamma === null) {
+            gyroStats.innerHTML = "ジャイロ: 値を取得できません<br>X: --　Y: --　Z: -- °/秒";
+            return;
+          }
+
+          // alphaはZ軸、betaはX軸、gammaはY軸の回転速度です。
+          gyroStats.innerHTML = `ジャイロ: 取得中<br>X: ${rate.beta.toFixed(1)}　Y: ${rate.gamma.toFixed(1)}　Z: ${rate.alpha.toFixed(1)} °/秒`;
+        });
+        gyroListenerAdded = true;
+      }
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
