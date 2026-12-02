@@ -232,6 +232,7 @@
     let unitySocket;
     let animalChangeTimer;
     let gyroListenerAdded = false;
+    let gyroRotationRate = { available: false, x: 0, y: 0, z: 0 };
 
     const MIN_PERSON_OCCUPANCY = 0.02;
     const MAX_PERSON_OCCUPANCY = 0.85;
@@ -285,7 +286,11 @@
         progress: Number(metrics.progress.toFixed(3)),
         meterPercent: Number((metrics.progress * 100).toFixed(1)),
         animalIndex: selected,
-        animal: animals[selected]?.[1] ?? null
+        animal: animals[selected]?.[1] ?? null,
+        gyroAvailable: gyroRotationRate.available,
+        gyroX: gyroRotationRate.x,
+        gyroY: gyroRotationRate.y,
+        gyroZ: gyroRotationRate.z
       };
 
       try {
@@ -404,12 +409,19 @@
       } else if (!gyroListenerAdded) {
         addEventListener("devicemotion", event => {
           const rate = event.rotationRate;
-          if (!rate || rate.alpha === null || rate.beta === null || rate.gamma === null) {
+          if (!rate || !Number.isFinite(rate.alpha) || !Number.isFinite(rate.beta) || !Number.isFinite(rate.gamma)) {
+            gyroRotationRate = { available: false, x: 0, y: 0, z: 0 };
             gyroStats.innerHTML = "ジャイロ: 値を取得できません<br>X: --　Y: --　Z: -- °/秒";
             return;
           }
 
           // alphaはZ軸、betaはX軸、gammaはY軸の回転速度です。
+          gyroRotationRate = {
+            available: true,
+            x: Number(rate.beta.toFixed(1)),
+            y: Number(rate.gamma.toFixed(1)),
+            z: Number(rate.alpha.toFixed(1))
+          };
           gyroStats.innerHTML = `ジャイロ: 取得中<br>X: ${rate.beta.toFixed(1)}　Y: ${rate.gamma.toFixed(1)}　Z: ${rate.alpha.toFixed(1)} °/秒`;
         });
         gyroListenerAdded = true;
