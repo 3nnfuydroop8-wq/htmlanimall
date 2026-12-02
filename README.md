@@ -30,7 +30,11 @@
   "progress": 0.63,
   "meterPercent": 63.0,
   "animalIndex": 4,
-  "animal": "とら"
+  "animal": "とら",
+  "gyroAvailable": true,
+  "gyroX": 12.3,
+  "gyroY": -4.5,
+  "gyroZ": 1.2
 }
 ```
 
