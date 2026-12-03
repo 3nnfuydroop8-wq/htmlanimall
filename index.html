@@ -278,6 +278,9 @@
       if (!unitySocket || unitySocket.readyState !== WebSocket.OPEN) return;
       if (now - lastUnitySend < UNITY_SEND_INTERVAL_MS) return;
 
+      const gyroDeltaSeconds = lastUnitySend
+        ? Math.min((now - lastUnitySend) / 1000, 0.2)
+        : 0;
       lastUnitySend = now;
       const message = {
         type: "personMetrics",
@@ -290,7 +293,8 @@
         gyroAvailable: gyroRotationRate.available,
         gyroX: gyroRotationRate.x,
         gyroY: gyroRotationRate.y,
-        gyroZ: gyroRotationRate.z
+        gyroZ: gyroRotationRate.z,
+        gyroDeltaSeconds
       };
 
       try {
