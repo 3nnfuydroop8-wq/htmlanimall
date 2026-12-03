@@ -34,7 +34,8 @@
   "gyroAvailable": true,
   "gyroX": 12.3,
   "gyroY": -4.5,
-  "gyroZ": 1.2
+  "gyroZ": 1.2,
+  "gyroDeltaSeconds": 0.1
 }
 ```
 
