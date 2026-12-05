@@ -260,14 +260,33 @@
     const gyroStats = document.querySelector("#gyroStats");
 
     const animals = [
-      ["1cat.png", "ねこ"],
-      ["2chicken.png", "にわとり"],
+      ["0rat.png", "ねずみ"],
+      ["1rabbit.png", "うさぎ"],
+      ["2cat.png", "ねこ"],
+      ["3chicken.png", "にわとり"],
       ["3dog.png", "いぬ"],
-      ["4penguin.png", "ペンギン"],
-      ["5tiger.png", "とら"],
-      ["6hourse.png", "うま"],
-      ["7dear.png", "しか"]
+      ["5penguin.png", "ペンギン"],
+      ["6tiger.png", "とら"],
+      ["7hourse.png", "うま"],
+      ["8dear.png", "しか"]
     ];
+
+    // 各QRエリアで解放する動物の位置（全体順: ねずみ〜しか）です。
+    const areaAnimalIndexes = {
+      a: [0, 1, 7],
+      b: [2, 4, 6],
+      c: [3, 5, 8]
+    };
+
+    function getAvailableAnimalIndexes() {
+      // QR履歴がない場合は、従来どおり全ての動物を対象にします。
+      if (areaHistory.length === 0) return animals.map((_, index) => index);
+
+      const available = new Set(
+        areaHistory.flatMap(area => areaAnimalIndexes[area] || [])
+      );
+      return animals.map((_, index) => index).filter(index => available.has(index));
+    }
 
     let stream;
     let segmenter;
@@ -311,6 +330,7 @@
     let morphFromDistance;
     let morphToDistance;
     let morphPixels;
+    let morphPreparationFailed = false;
 
     function prepareAnimalShape() {
       if (!animal.naturalWidth || !animal.naturalHeight) return;
@@ -415,6 +435,10 @@
       morphToDistance = getSignedDistanceField(
         morphToCtx.getImageData(0, 0, MORPH_GRID_WIDTH, gridHeight)
       );
+      if (!morphFromDistance.some(distance => distance >= 0) ||
+          !morphToDistance.some(distance => distance >= 0)) {
+        throw new Error("人物または動物のマスク形状が空です。");
+      }
       morphPixels = morphResultCtx.createImageData(MORPH_GRID_WIDTH, gridHeight);
     }
 
@@ -504,13 +528,21 @@
       );
       const progress = 1 - occupancyProgress;
       smoothedPersonProgress += (progress - smoothedPersonProgress) * 0.08;
-      let index = Math.min(6, Math.floor(smoothedPersonProgress * animals.length));
+      const globalIndex = Math.min(
+        animals.length - 1,
+        Math.floor(smoothedPersonProgress * animals.length)
+      );
+      const availableIndexes = getAvailableAnimalIndexes();
+      // 今の進行度までに現れる解放済み動物のうち、最後のものを選びます。
+      // 未解放動物の区間では直前の解放済み動物を維持します。
+      let index = [...availableIndexes].reverse().find(candidate => candidate <= globalIndex)
+        ?? availableIndexes[0];
 
       // 区切り付近でマスク面積が揺れても、すぐ前後の動物へ往復しないようにします。
       if (selected >= 0 && index !== selected) {
         if (
           index > selected &&
-          smoothedPersonProgress < (selected + 1) / animals.length + ANIMAL_SWITCH_HYSTERESIS
+          smoothedPersonProgress < index / animals.length + ANIMAL_SWITCH_HYSTERESIS
         ) {
           index = selected;
         } else if (
@@ -530,6 +562,7 @@
       morphFromDistance = null;
       morphToDistance = null;
       morphPixels = null;
+      morphPreparationFailed = false;
       animal.classList.remove("show");
       window.clearTimeout(animalChangeTimer);
 
@@ -708,7 +741,7 @@
         const mask = result.categoryMask;
 
         if (mask) {
-          // 動物画像が表示された後、同じ選択のまま4秒経過したら演出を一度再生します。
+          // 動物画像が表示された後、同じ選択のまま1.5秒経過したら演出を一度再生します。
           if (
             animalStableSince !== null &&
             !animationPlayedForSelection &&
@@ -866,14 +899,45 @@
             const disappearProgress = Math.max(0, Math.min(1, (easedMove - 0.8) / 0.2));
             const fadeOut = 1 - disappearProgress;
 
-            if (!morphFromDistance && animalShapeCanvas.width && animalShapeCanvas.height) {
-              prepareShapeMorph(maskCrop, w, h);
+            if (
+              !morphFromDistance &&
+              !morphPreparationFailed &&
+              animalShapeCanvas.width &&
+              animalShapeCanvas.height
+            ) {
+              try {
+                prepareShapeMorph(maskCrop, w, h);
+              } catch (error) {
+                // file:// などでPNGの画素を読み出せない場合も、従来のピンク移動は続けます。
+                morphPreparationFailed = true;
+                console.warn("動物の輪郭補間を準備できません。ピンクの人物シェイプで続行します。", error);
+              }
             }
-            if (renderShapeMorph(easedMove) && fadeInProgress * fadeOut > 0) {
+            const pinkOpacity = fadeInProgress * fadeOut;
+            const hasInterpolatedShape = !morphPreparationFailed && renderShapeMorph(easedMove);
+            if (pinkOpacity > 0 && hasInterpolatedShape) {
               // 人物と動物を別々に重ねず、補間した1つの輪郭だけを移動・縮小して描きます。
-              ctx.globalAlpha = fadeInProgress * fadeOut;
+              ctx.globalAlpha = pinkOpacity;
               ctx.drawImage(morphResultCanvas, drawX, drawY, drawWidth, drawHeight);
               ctx.globalAlpha = 1;
+            } else if (pinkOpacity > 0) {
+              // 補間できない環境でも、元の人物シェイプの移動・縮小・フェードを保ちます。
+              ctx.save();
+              ctx.translate(w, 0);
+              ctx.scale(-1, 1);
+              ctx.globalAlpha = pinkOpacity;
+              ctx.drawImage(
+                maskCanvas,
+                maskCrop.sx,
+                maskCrop.sy,
+                maskCrop.sw,
+                maskCrop.sh,
+                w - drawX - drawWidth,
+                drawY,
+                drawWidth,
+                drawHeight
+              );
+              ctx.restore();
             }
           }
         }
