@@ -155,6 +155,24 @@
 
     .stats-row .mask-stats { position: static; }
 
+    .qr-history {
+      position: absolute;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 2;
+      max-width: calc(100vw - 28px);
+      padding: 8px 11px;
+      color: #fff;
+      background: #152319bd;
+      border: 1px solid #ffffff30;
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+    }
+
     .gyro-stats {
       padding: 8px 11px;
       color: #fff;
@@ -189,6 +207,7 @@
       <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
       <output id="gyroStats" class="gyro-stats" aria-live="polite">ジャイロ: 許可待ち<br>X: --　Y: --　Z: -- °/秒</output>
     </div>
+    <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
 
     <div class="animal-wrap">
       <img id="animal" class="animal" alt="選択された動物">
@@ -197,7 +216,35 @@
   </main>
 
   <script type="module">
-    const unityWsOverride = new URLSearchParams(location.search).get("unityWs");
+    const pageParams = new URLSearchParams(location.search);
+    const unityWsOverride = pageParams.get("unityWs");
+    const currentArea = pageParams.get("area")?.trim().toLowerCase();
+    const areaHistoryKey = "grasslandAnimalAreaHistory";
+    const supportedAreas = ["a", "b", "c"];
+    const qrHistoryOutput = document.querySelector("#qrHistory");
+    let areaHistory = [];
+
+    // 同じブラウザで読み取ったエリアを、最初に訪れた順で最大3つまで保存します。
+    try {
+      const savedAreas = JSON.parse(localStorage.getItem(areaHistoryKey) || "[]");
+      if (Array.isArray(savedAreas)) {
+        areaHistory = [...new Set(savedAreas.filter(area => supportedAreas.includes(area)))].slice(0, 3);
+      }
+    } catch (error) {
+      console.warn("エリア履歴を読み込めませんでした。", error);
+    }
+
+    if (supportedAreas.includes(currentArea) && !areaHistory.includes(currentArea)) {
+      areaHistory.push(currentArea);
+      areaHistory = areaHistory.slice(0, 3);
+      try {
+        localStorage.setItem(areaHistoryKey, JSON.stringify(areaHistory));
+      } catch (error) {
+        console.warn("エリア履歴を保存できませんでした。", error);
+      }
+    }
+
+    qrHistoryOutput.textContent = `読み取り履歴: ${areaHistory.length ? areaHistory.join(", ") : "なし"}`;
 
     const UNITY_WS_URL = unityWsOverride || "ws://192.168.11.7:7777";
     const UNITY_SEND_INTERVAL_MS = 100;
