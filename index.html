@@ -207,6 +207,7 @@
     const ctx = canvas.getContext("2d", { alpha: true });
     const cameraButton = document.querySelector("#cameraButton");
     const animal = document.querySelector("#animal");
+    const animalWrap = document.querySelector(".animal-wrap");
     const hint = document.querySelector("#hint");
     const maskStats = document.querySelector("#maskStats");
     const gyroStats = document.querySelector("#gyroStats");
@@ -231,17 +232,160 @@
     let smoothedPersonProgress = 0;
     let unitySocket;
     let animalChangeTimer;
+    let animalStableSince = null;
+    let animationStartedAt = null;
+    let animationPlayedForSelection = false;
     let gyroListenerAdded = false;
     let gyroRotationRate = { available: false, x: 0, y: 0, z: 0 };
 
     const MIN_PERSON_OCCUPANCY = 0.02;
     const MAX_PERSON_OCCUPANCY = 0.85;
     const ANIMAL_SWITCH_HYSTERESIS = 0.025;
+    const ANIMAL_STABLE_DURATION_MS = 1500;
+    const ACCENT_FADE_IN_MS = 500;
+    const ACCENT_HOLD_MS = 1000;
+    const CYAN_FADE_OUT_MS = 800;
+    const PINK_TO_ANIMAL_DURATION_MS = 1100;
 
     const maskCanvas = document.createElement("canvas");
     const maskCtx = maskCanvas.getContext("2d");
     const personCanvas = document.createElement("canvas");
     const personCtx = personCanvas.getContext("2d");
+    const animalShapeCanvas = document.createElement("canvas");
+    const animalShapeCtx = animalShapeCanvas.getContext("2d");
+    const PINK_SHAPE_COLOR = "#d4148e";
+    const MORPH_GRID_WIDTH = 192;
+    const morphFromCanvas = document.createElement("canvas");
+    const morphFromCtx = morphFromCanvas.getContext("2d");
+    const morphToCanvas = document.createElement("canvas");
+    const morphToCtx = morphToCanvas.getContext("2d");
+    const morphResultCanvas = document.createElement("canvas");
+    const morphResultCtx = morphResultCanvas.getContext("2d");
+    let morphFromDistance;
+    let morphToDistance;
+    let morphPixels;
+
+    function prepareAnimalShape() {
+      if (!animal.naturalWidth || !animal.naturalHeight) return;
+
+      // PNGの透明部分を保ったまま、動物の不透明部分だけをピンクで塗ります。
+      animalShapeCanvas.width = animal.naturalWidth;
+      animalShapeCanvas.height = animal.naturalHeight;
+      animalShapeCtx.clearRect(0, 0, animalShapeCanvas.width, animalShapeCanvas.height);
+      animalShapeCtx.drawImage(animal, 0, 0);
+      animalShapeCtx.globalCompositeOperation = "source-in";
+      animalShapeCtx.fillStyle = PINK_SHAPE_COLOR;
+      animalShapeCtx.fillRect(0, 0, animalShapeCanvas.width, animalShapeCanvas.height);
+      animalShapeCtx.globalCompositeOperation = "source-over";
+    }
+
+    function getSignedDistanceField(imageData) {
+      const { width, height, data } = imageData;
+      const inside = new Uint8Array(width * height);
+      for (let i = 0; i < inside.length; i++) inside[i] = data[i * 4 + 3] >= 128 ? 1 : 0;
+
+      function distanceTo(targetInside) {
+        const distance = new Float32Array(inside.length);
+        const far = width + height;
+        for (let i = 0; i < distance.length; i++) {
+          distance[i] = inside[i] === targetInside ? 0 : far;
+        }
+
+        // 前後2回の走査で、各画素から輪郭までのおおよその距離を求めます。
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const i = y * width + x;
+            if (x > 0) distance[i] = Math.min(distance[i], distance[i - 1] + 1);
+            if (y > 0) distance[i] = Math.min(distance[i], distance[i - width] + 1);
+            if (x > 0 && y > 0) distance[i] = Math.min(distance[i], distance[i - width - 1] + 1.414);
+            if (x + 1 < width && y > 0) distance[i] = Math.min(distance[i], distance[i - width + 1] + 1.414);
+          }
+        }
+        for (let y = height - 1; y >= 0; y--) {
+          for (let x = width - 1; x >= 0; x--) {
+            const i = y * width + x;
+            if (x + 1 < width) distance[i] = Math.min(distance[i], distance[i + 1] + 1);
+            if (y + 1 < height) distance[i] = Math.min(distance[i], distance[i + width] + 1);
+            if (x + 1 < width && y + 1 < height) distance[i] = Math.min(distance[i], distance[i + width + 1] + 1.414);
+            if (x > 0 && y + 1 < height) distance[i] = Math.min(distance[i], distance[i + width - 1] + 1.414);
+          }
+        }
+        return distance;
+      }
+
+      const toInside = distanceTo(1);
+      const toOutside = distanceTo(0);
+      const signed = new Float32Array(inside.length);
+      for (let i = 0; i < signed.length; i++) {
+        signed[i] = inside[i] ? toOutside[i] : -toInside[i];
+      }
+      return signed;
+    }
+
+    function prepareShapeMorph(maskCrop, canvasWidth, canvasHeight) {
+      const gridHeight = Math.max(1, Math.round(MORPH_GRID_WIDTH * canvasHeight / canvasWidth));
+      for (const morphCanvas of [morphFromCanvas, morphToCanvas, morphResultCanvas]) {
+        morphCanvas.width = MORPH_GRID_WIDTH;
+        morphCanvas.height = gridHeight;
+      }
+
+      morphFromCtx.clearRect(0, 0, MORPH_GRID_WIDTH, gridHeight);
+      morphFromCtx.save();
+      morphFromCtx.translate(MORPH_GRID_WIDTH, 0);
+      morphFromCtx.scale(-1, 1);
+      morphFromCtx.drawImage(
+        maskCanvas,
+        maskCrop.sx,
+        maskCrop.sy,
+        maskCrop.sw,
+        maskCrop.sh,
+        0,
+        0,
+        MORPH_GRID_WIDTH,
+        gridHeight
+      );
+      morphFromCtx.restore();
+
+      morphToCtx.clearRect(0, 0, MORPH_GRID_WIDTH, gridHeight);
+      const animalAspect = animalShapeCanvas.width / animalShapeCanvas.height;
+      let animalWidth = MORPH_GRID_WIDTH;
+      let animalHeight = animalWidth / animalAspect;
+      if (animalHeight > gridHeight) {
+        animalHeight = gridHeight;
+        animalWidth = animalHeight * animalAspect;
+      }
+      morphToCtx.drawImage(
+        animalShapeCanvas,
+        (MORPH_GRID_WIDTH - animalWidth) / 2,
+        gridHeight - animalHeight,
+        animalWidth,
+        animalHeight
+      );
+
+      morphFromDistance = getSignedDistanceField(
+        morphFromCtx.getImageData(0, 0, MORPH_GRID_WIDTH, gridHeight)
+      );
+      morphToDistance = getSignedDistanceField(
+        morphToCtx.getImageData(0, 0, MORPH_GRID_WIDTH, gridHeight)
+      );
+      morphPixels = morphResultCtx.createImageData(MORPH_GRID_WIDTH, gridHeight);
+    }
+
+    function renderShapeMorph(progress) {
+      if (!morphFromDistance || !morphToDistance || !morphPixels) return false;
+
+      for (let i = 0; i < morphFromDistance.length; i++) {
+        const distance = morphFromDistance[i] * (1 - progress) + morphToDistance[i] * progress;
+        const p = i * 4;
+        morphPixels.data[p] = 212;
+        morphPixels.data[p + 1] = 20;
+        morphPixels.data[p + 2] = 142;
+        // 距離場を補間して1本の輪郭を変形し、境界には少し滑らかな縁を付けます。
+        morphPixels.data[p + 3] = Math.round(Math.max(0, Math.min(1, 0.5 + distance)) * 255);
+      }
+      morphResultCtx.putImageData(morphPixels, 0, 0);
+      return true;
+    }
 
     function connectUnitySocket() {
       try {
@@ -333,12 +477,17 @@
       if (index === selected) return smoothedPersonProgress;
 
       selected = index;
+      animalStableSince = null;
+      animationStartedAt = null;
+      animationPlayedForSelection = false;
+      morphFromDistance = null;
+      morphToDistance = null;
+      morphPixels = null;
       animal.classList.remove("show");
       window.clearTimeout(animalChangeTimer);
 
       animalChangeTimer = window.setTimeout(() => {
         if (selected !== index) return;
-        animal.src = `image/${animals[index][0]}`;
         animal.alt = animals[index][1];
         animal.style.setProperty(
           "--animal-scale",
@@ -347,8 +496,15 @@
         animal.onerror = () =>
           console.warn(`画像が見つかりません: image/${animals[index][0]}`);
         animal.onload = () => {
-          if (selected === index) animal.classList.add("show");
+          if (selected === index) {
+            prepareAnimalShape();
+            animal.classList.add("show");
+            animalStableSince = performance.now();
+          }
         };
+        animal.src = `image/${animals[index][0]}`;
+        // キャッシュ済み画像では load がすでに完了している場合もあるため、形状を確認しておきます。
+        if (animal.complete && animal.naturalWidth) prepareAnimalShape();
       }, 70);
       return smoothedPersonProgress;
     }
@@ -505,6 +661,17 @@
         const mask = result.categoryMask;
 
         if (mask) {
+          // 動物画像が表示された後、同じ選択のまま4秒経過したら演出を一度再生します。
+          if (
+            animalStableSince !== null &&
+            !animationPlayedForSelection &&
+            animal.classList.contains("show") &&
+            now - animalStableSince >= ANIMAL_STABLE_DURATION_MS
+          ) {
+            animationStartedAt = now;
+            animationPlayedForSelection = true;
+          }
+
           maskCanvas.width = mask.width;
           maskCanvas.height = mask.height;
           personCanvas.width = w;
@@ -541,9 +708,10 @@
 
           for (let i = 0; i < values.length; i++) {
             const p = i * 4;
-            pixels.data[p] = 255;
-            pixels.data[p + 1] = 255;
-            pixels.data[p + 2] = 255;
+            // 人物の輪郭を添付イメージのようなピンク色で表示します。
+            pixels.data[p] = 212;
+            pixels.data[p + 1] = 20;
+            pixels.data[p + 2] = 142;
             pixels.data[p + 3] = values[i] ? 0 : 255;
           }
 
@@ -595,11 +763,72 @@
           );
           personCtx.globalCompositeOperation = "source-over";
 
+          // カメラ映像から切り抜いた人物は、常に左右反転して表示します。
           ctx.save();
           ctx.translate(w, 0);
           ctx.scale(-1, 1);
           ctx.drawImage(personCanvas, 0, 0);
           ctx.restore();
+
+          if (animationStartedAt !== null) {
+            const animationElapsed = now - animationStartedAt;
+            const fadeInProgress = Math.min(1, animationElapsed / ACCENT_FADE_IN_MS);
+            const phaseThreeStartsAt = ACCENT_FADE_IN_MS + ACCENT_HOLD_MS;
+            const moveProgress = Math.max(
+              0,
+              Math.min(1, (animationElapsed - phaseThreeStartsAt) / PINK_TO_ANIMAL_DURATION_MS)
+            );
+            const phaseThreeElapsed = Math.max(0, animationElapsed - phaseThreeStartsAt);
+            const cyanOpacity = animationElapsed < phaseThreeStartsAt
+              ? fadeInProgress
+              : Math.max(0, 1 - phaseThreeElapsed / CYAN_FADE_OUT_MS);
+
+            // 水色は人物の上に全画面で重ねます。動物画像が背景として残ります。
+            if (cyanOpacity > 0) {
+              ctx.globalAlpha = cyanOpacity;
+              ctx.fillStyle = "#67d9f2";
+              ctx.fillRect(0, 0, w, h);
+              ctx.globalAlpha = 1;
+            }
+
+            const canvasRect = canvas.getBoundingClientRect();
+            const scaleX = w / canvasRect.width;
+            const scaleY = h / canvasRect.height;
+            const imageRect = animal.getBoundingClientRect();
+            const targetRect = imageRect.width && imageRect.height
+              ? imageRect
+              : animalWrap.getBoundingClientRect();
+            const target = {
+              x: (targetRect.left - canvasRect.left) * scaleX,
+              y: (targetRect.top - canvasRect.top) * scaleY,
+              width: targetRect.width * scaleX,
+              height: targetRect.height * scaleY
+            };
+
+            // 動き始めの基準点を「画面の横中央・下端」に固定して縮小します。
+            // ピンクのシルエットは横にずらさず、フェードイン中は人物に重ねます。
+            const easedMove = moveProgress * moveProgress * (3 - 2 * moveProgress);
+            const targetScale = Math.min(target.width / w, target.height / h);
+            const scale = 1 + (targetScale - 1) * easedMove;
+            const drawWidth = w * scale;
+            const drawHeight = h * scale;
+            const targetAnchorX = target.x + target.width / 2;
+            const targetAnchorY = target.y + target.height;
+            const drawX = w / 2 - drawWidth / 2 + (targetAnchorX - w / 2) * easedMove;
+            const drawY = h - drawHeight + (targetAnchorY - h) * easedMove;
+            const disappearProgress = Math.max(0, Math.min(1, (easedMove - 0.8) / 0.2));
+            const fadeOut = 1 - disappearProgress;
+
+            if (!morphFromDistance && animalShapeCanvas.width && animalShapeCanvas.height) {
+              prepareShapeMorph(maskCrop, w, h);
+            }
+            if (renderShapeMorph(easedMove) && fadeInProgress * fadeOut > 0) {
+              // 人物と動物を別々に重ねず、補間した1つの輪郭だけを移動・縮小して描きます。
+              ctx.globalAlpha = fadeInProgress * fadeOut;
+              ctx.drawImage(morphResultCanvas, drawX, drawY, drawWidth, drawHeight);
+              ctx.globalAlpha = 1;
+            }
+          }
         }
       } catch (error) {
         console.warn(error);
