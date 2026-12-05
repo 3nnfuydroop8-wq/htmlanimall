@@ -173,6 +173,32 @@
       pointer-events: none;
     }
 
+    .reset-history-button {
+      position: absolute;
+      left: 50%;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 3;
+      min-width: 150px;
+      min-height: 42px;
+      transform: translateX(-50%);
+      opacity: 0;
+      color: transparent;
+      background: transparent;
+      border-color: transparent;
+      backdrop-filter: none;
+      transition: opacity 160ms ease;
+    }
+
+    .reset-history-button.visible,
+    .reset-history-button:focus-visible {
+      opacity: 1;
+      color: #fff;
+      background: #152319e8;
+      border-color: #ffffff70;
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+
     .gyro-stats {
       padding: 8px 11px;
       color: #fff;
@@ -208,6 +234,9 @@
       <output id="gyroStats" class="gyro-stats" aria-live="polite">ジャイロ: 許可待ち<br>X: --　Y: --　Z: -- °/秒</output>
     </div>
     <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
+    <button id="resetHistoryButton" class="reset-history-button" type="button" aria-expanded="false">
+      履歴をリセット
+    </button>
 
     <div class="animal-wrap">
       <img id="animal" class="animal" alt="選択された動物">
@@ -222,6 +251,7 @@
     const areaHistoryKey = "grasslandAnimalAreaHistory";
     const supportedAreas = ["a", "b", "c"];
     const qrHistoryOutput = document.querySelector("#qrHistory");
+    const resetHistoryButton = document.querySelector("#resetHistoryButton");
     let areaHistory = [];
 
     // 同じブラウザで読み取ったエリアを、最初に訪れた順で最大3つまで保存します。
@@ -245,6 +275,24 @@
     }
 
     qrHistoryOutput.textContent = `読み取り履歴: ${areaHistory.length ? areaHistory.join(", ") : "なし"}`;
+
+    resetHistoryButton.addEventListener("click", () => {
+      if (!resetHistoryButton.classList.contains("visible")) {
+        resetHistoryButton.classList.add("visible");
+        resetHistoryButton.setAttribute("aria-expanded", "true");
+        return;
+      }
+
+      areaHistory = [];
+      try {
+        localStorage.removeItem(areaHistoryKey);
+      } catch (error) {
+        console.warn("エリア履歴を削除できませんでした。", error);
+      }
+      qrHistoryOutput.textContent = "読み取り履歴: なし";
+      resetHistoryButton.classList.remove("visible");
+      resetHistoryButton.setAttribute("aria-expanded", "false");
+    });
 
     const UNITY_WS_URL = unityWsOverride || "ws://192.168.11.7:7777";
     const UNITY_SEND_INTERVAL_MS = 100;
@@ -270,6 +318,17 @@
       ["7hourse.png", "うま"],
       ["8dear.png", "しか"]
     ];
+
+    // 端の動物（ねずみ・うさぎ・しか）を少し広げ、中間はわずかに縮めます。
+    // 重みを合計で割るため、全体の進行度0〜1は維持されます。
+    const animalRangeWeights = [1.2, 1.2, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 1.2];
+    const totalAnimalRangeWeight = animalRangeWeights.reduce((sum, weight) => sum + weight, 0);
+    const animalProgressBoundaries = [0];
+    for (const weight of animalRangeWeights) {
+      animalProgressBoundaries.push(
+        animalProgressBoundaries[animalProgressBoundaries.length - 1] + weight / totalAnimalRangeWeight
+      );
+    }
 
     // 各QRエリアで解放する動物の位置（全体順: ねずみ〜しか）です。
     const areaAnimalIndexes = {
@@ -528,10 +587,13 @@
       );
       const progress = 1 - occupancyProgress;
       smoothedPersonProgress += (progress - smoothedPersonProgress) * 0.08;
-      const globalIndex = Math.min(
-        animals.length - 1,
-        Math.floor(smoothedPersonProgress * animals.length)
-      );
+      let globalIndex = animals.length - 1;
+      for (let i = 0; i < animals.length - 1; i++) {
+        if (smoothedPersonProgress < animalProgressBoundaries[i + 1]) {
+          globalIndex = i;
+          break;
+        }
+      }
       const availableIndexes = getAvailableAnimalIndexes();
       // 今の進行度までに現れる解放済み動物のうち、最後のものを選びます。
       // 未解放動物の区間では直前の解放済み動物を維持します。
@@ -542,12 +604,12 @@
       if (selected >= 0 && index !== selected) {
         if (
           index > selected &&
-          smoothedPersonProgress < index / animals.length + ANIMAL_SWITCH_HYSTERESIS
+          smoothedPersonProgress < animalProgressBoundaries[index] + ANIMAL_SWITCH_HYSTERESIS
         ) {
           index = selected;
         } else if (
           index < selected &&
-          smoothedPersonProgress > selected / animals.length - ANIMAL_SWITCH_HYSTERESIS
+          smoothedPersonProgress > animalProgressBoundaries[selected] - ANIMAL_SWITCH_HYSTERESIS
         ) {
           index = selected;
         }
