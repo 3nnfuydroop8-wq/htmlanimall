@@ -322,7 +322,7 @@
 
     // 実際に届きにくいネズミ側と、大きい動物側の端を少し広げます。
     // 中間の動物の幅は大きく変えず、全体の進行度0〜1を保ちます。
-    const animalRangeWeights = [1.75, 1.2, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 1.5];
+    const animalRangeWeights = [1.75, 1.2, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 1.8];
     const totalAnimalRangeWeight = animalRangeWeights.reduce((sum, weight) => sum + weight, 0);
     const animalProgressBoundaries = [0];
     for (const weight of animalRangeWeights) {
@@ -369,7 +369,8 @@
     const MIN_PERSON_OCCUPANCY = 0.02;
     const MAX_PERSON_OCCUPANCY = 0.85;
     const ANIMAL_SWITCH_HYSTERESIS = 0.025;
-    const ANIMAL_SELECTION_PROGRESS_OFFSET = 0.04;
+    const usesMobileAnimalRange = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 768;
+    const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.06 : 0.04;
     const ANIMAL_STABLE_DURATION_MS = 1500;
     const ACCENT_FADE_IN_MS = 500;
     const ACCENT_HOLD_MS = 1000;
