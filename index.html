@@ -320,9 +320,9 @@
       ["8dear.png", "しか"]
     ];
 
-    // 端の動物（ねずみ・うさぎ・しか）を少し広げ、中間はわずかに縮めます。
-    // 重みを合計で割るため、全体の進行度0〜1は維持されます。
-    const animalRangeWeights = [1.2, 1.2, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 1.2];
+    // 実際に届きにくいネズミ側と、大きい動物側の端を少し広げます。
+    // 中間の動物の幅は大きく変えず、全体の進行度0〜1を保ちます。
+    const animalRangeWeights = [1.75, 1.2, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 1.5];
     const totalAnimalRangeWeight = animalRangeWeights.reduce((sum, weight) => sum + weight, 0);
     const animalProgressBoundaries = [0];
     for (const weight of animalRangeWeights) {
@@ -353,6 +353,7 @@
     let lastFrame = 0;
     let selected = -1;
     let currentGlobalAnimalIndex = 0;
+    let currentAnimalSelectionProgress = 0;
     let lastStatsUpdate = 0;
     let lastUnitySend = 0;
     let loggedUnitySend = false;
@@ -368,6 +369,7 @@
     const MIN_PERSON_OCCUPANCY = 0.02;
     const MAX_PERSON_OCCUPANCY = 0.85;
     const ANIMAL_SWITCH_HYSTERESIS = 0.025;
+    const ANIMAL_SELECTION_PROGRESS_OFFSET = 0.04;
     const ANIMAL_STABLE_DURATION_MS = 1500;
     const ACCENT_FADE_IN_MS = 500;
     const ACCENT_HOLD_MS = 1000;
@@ -382,15 +384,15 @@
     const animalShapeCtx = animalShapeCanvas.getContext("2d");
     const PINK_SHAPE_COLOR = "#d4148e";
     const MORPH_GRID_WIDTH = 192;
+    const MORPH_CONTOUR_POINT_COUNT = 128;
     const morphFromCanvas = document.createElement("canvas");
     const morphFromCtx = morphFromCanvas.getContext("2d");
     const morphToCanvas = document.createElement("canvas");
     const morphToCtx = morphToCanvas.getContext("2d");
     const morphResultCanvas = document.createElement("canvas");
     const morphResultCtx = morphResultCanvas.getContext("2d");
-    let morphFromDistance;
-    let morphToDistance;
-    let morphPixels;
+    let morphFromPoints;
+    let morphToPoints;
     let morphPreparationFailed = false;
 
     function prepareAnimalShape() {
@@ -407,47 +409,183 @@
       animalShapeCtx.globalCompositeOperation = "source-over";
     }
 
-    function getSignedDistanceField(imageData) {
+    function getLargestContour(imageData) {
       const { width, height, data } = imageData;
-      const inside = new Uint8Array(width * height);
-      for (let i = 0; i < inside.length; i++) inside[i] = data[i * 4 + 3] >= 128 ? 1 : 0;
+      const paddedWidth = width + 2;
+      const paddedHeight = height + 2;
+      const inside = new Uint8Array(paddedWidth * paddedHeight);
 
-      function distanceTo(targetInside) {
-        const distance = new Float32Array(inside.length);
-        const far = width + height;
-        for (let i = 0; i < distance.length; i++) {
-          distance[i] = inside[i] === targetInside ? 0 : far;
+      // 透明PNGまたは人物マスクから、不透明な領域の外周を取り出します。
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const sourceIndex = (y * width + x) * 4 + 3;
+          if (data[sourceIndex] >= 128)
+            inside[(y + 1) * paddedWidth + x + 1] = 1;
         }
-
-        // 前後2回の走査で、各画素から輪郭までのおおよその距離を求めます。
-        for (let y = 0; y < height; y++) {
-          for (let x = 0; x < width; x++) {
-            const i = y * width + x;
-            if (x > 0) distance[i] = Math.min(distance[i], distance[i - 1] + 1);
-            if (y > 0) distance[i] = Math.min(distance[i], distance[i - width] + 1);
-            if (x > 0 && y > 0) distance[i] = Math.min(distance[i], distance[i - width - 1] + 1.414);
-            if (x + 1 < width && y > 0) distance[i] = Math.min(distance[i], distance[i - width + 1] + 1.414);
-          }
-        }
-        for (let y = height - 1; y >= 0; y--) {
-          for (let x = width - 1; x >= 0; x--) {
-            const i = y * width + x;
-            if (x + 1 < width) distance[i] = Math.min(distance[i], distance[i + 1] + 1);
-            if (y + 1 < height) distance[i] = Math.min(distance[i], distance[i + width] + 1);
-            if (x + 1 < width && y + 1 < height) distance[i] = Math.min(distance[i], distance[i + width + 1] + 1.414);
-            if (x > 0 && y + 1 < height) distance[i] = Math.min(distance[i], distance[i + width - 1] + 1.414);
-          }
-        }
-        return distance;
       }
 
-      const toInside = distanceTo(1);
-      const toOutside = distanceTo(0);
-      const signed = new Float32Array(inside.length);
-      for (let i = 0; i < signed.length; i++) {
-        signed[i] = inside[i] ? toOutside[i] : -toInside[i];
+      const edgePoints = {
+        top: (x, y) => ({ x: 2 * x + 1, y: 2 * y }),
+        right: (x, y) => ({ x: 2 * x + 2, y: 2 * y + 1 }),
+        bottom: (x, y) => ({ x: 2 * x + 1, y: 2 * y + 2 }),
+        left: (x, y) => ({ x: 2 * x, y: 2 * y + 1 })
+      };
+      const segments = [];
+
+      function addPair(x, y, first, second) {
+        segments.push([edgePoints[first](x, y), edgePoints[second](x, y)]);
       }
-      return signed;
+
+      // Marching squaresで輪郭線を小さな線分に分けます。対角接触は別輪郭として扱います。
+      for (let y = 0; y < paddedHeight - 1; y++) {
+        for (let x = 0; x < paddedWidth - 1; x++) {
+          const topLeft = inside[y * paddedWidth + x];
+          const topRight = inside[y * paddedWidth + x + 1];
+          const bottomRight = inside[(y + 1) * paddedWidth + x + 1];
+          const bottomLeft = inside[(y + 1) * paddedWidth + x];
+          const code = topLeft | (topRight << 1) | (bottomRight << 2) | (bottomLeft << 3);
+
+          switch (code) {
+            case 1: addPair(x, y, "left", "top"); break;
+            case 2: addPair(x, y, "top", "right"); break;
+            case 3: addPair(x, y, "left", "right"); break;
+            case 4: addPair(x, y, "right", "bottom"); break;
+            case 5:
+              addPair(x, y, "top", "right");
+              addPair(x, y, "bottom", "left");
+              break;
+            case 6: addPair(x, y, "top", "bottom"); break;
+            case 7: addPair(x, y, "left", "bottom"); break;
+            case 8: addPair(x, y, "bottom", "left"); break;
+            case 9: addPair(x, y, "top", "bottom"); break;
+            case 10:
+              addPair(x, y, "top", "left");
+              addPair(x, y, "right", "bottom");
+              break;
+            case 11: addPair(x, y, "right", "bottom"); break;
+            case 12: addPair(x, y, "left", "right"); break;
+            case 13: addPair(x, y, "top", "right"); break;
+            case 14: addPair(x, y, "left", "top"); break;
+          }
+        }
+      }
+
+      const pointKey = point => `${point.x},${point.y}`;
+      const connectedSegments = new Map();
+      segments.forEach((segment, index) => {
+        for (const point of segment) {
+          const key = pointKey(point);
+          if (!connectedSegments.has(key)) connectedSegments.set(key, []);
+          connectedSegments.get(key).push(index);
+        }
+      });
+
+      const usedSegments = new Uint8Array(segments.length);
+      let largestContour = null;
+      let largestArea = 0;
+      for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
+        if (usedSegments[segmentIndex]) continue;
+
+        const [start, next] = segments[segmentIndex];
+        const startKey = pointKey(start);
+        let current = next;
+        const loop = [start, next];
+        usedSegments[segmentIndex] = 1;
+        let closed = false;
+
+        for (let step = 0; step < segments.length; step++) {
+          const currentKey = pointKey(current);
+          if (currentKey === startKey) {
+            closed = true;
+            break;
+          }
+
+          const nextSegmentIndex = (connectedSegments.get(currentKey) || [])
+            .find(candidate => !usedSegments[candidate]);
+          if (nextSegmentIndex === undefined) break;
+
+          usedSegments[nextSegmentIndex] = 1;
+          const segment = segments[nextSegmentIndex];
+          current = pointKey(segment[0]) === currentKey ? segment[1] : segment[0];
+          loop.push(current);
+        }
+
+        if (!closed || loop.length < 4) continue;
+        let area = 0;
+        for (let index = 0; index < loop.length; index++) {
+          const point = loop[index];
+          const nextPoint = loop[(index + 1) % loop.length];
+          area += point.x * nextPoint.y - nextPoint.x * point.y;
+        }
+        area = Math.abs(area);
+        if (area > largestArea) {
+          largestArea = area;
+          largestContour = loop.map(point => ({ x: point.x / 2 - 1, y: point.y / 2 - 1 }));
+        }
+      }
+
+      return largestContour;
+    }
+
+    function resampleContour(contour, pointCount) {
+      if (!contour || contour.length < 3) return null;
+      const lengths = [];
+      let perimeter = 0;
+      for (let index = 0; index < contour.length; index++) {
+        const current = contour[index];
+        const next = contour[(index + 1) % contour.length];
+        const length = Math.hypot(next.x - current.x, next.y - current.y);
+        lengths.push(length);
+        perimeter += length;
+      }
+      if (!perimeter) return null;
+
+      const points = [];
+      let segmentIndex = 0;
+      let segmentStart = 0;
+      for (let sample = 0; sample < pointCount; sample++) {
+        const targetDistance = perimeter * sample / pointCount;
+        while (segmentIndex < lengths.length - 1 &&
+               segmentStart + lengths[segmentIndex] < targetDistance) {
+          segmentStart += lengths[segmentIndex];
+          segmentIndex++;
+        }
+
+        const current = contour[segmentIndex];
+        const next = contour[(segmentIndex + 1) % contour.length];
+        const segmentLength = lengths[segmentIndex] || 1;
+        const amount = (targetDistance - segmentStart) / segmentLength;
+        points.push({
+          x: current.x + (next.x - current.x) * amount,
+          y: current.y + (next.y - current.y) * amount
+        });
+      }
+      return points;
+    }
+
+    function alignMorphContours(source, target) {
+      let bestPoints = null;
+      let bestScore = Infinity;
+
+      for (const reverse of [false, true]) {
+        const oriented = reverse ? [...target].reverse() : target;
+        for (let offset = 0; offset < oriented.length; offset++) {
+          let score = 0;
+          for (let index = 0; index < source.length; index++) {
+            const point = oriented[(index + offset) % oriented.length];
+            const dx = source[index].x - point.x;
+            const dy = source[index].y - point.y;
+            score += dx * dx + dy * dy;
+          }
+          if (score < bestScore) {
+            bestScore = score;
+            bestPoints = Array.from({ length: oriented.length }, (_, index) =>
+              oriented[(index + offset) % oriented.length]
+            );
+          }
+        }
+      }
+      return bestPoints;
     }
 
     function prepareShapeMorph(maskCrop, canvasWidth, canvasHeight) {
@@ -490,32 +628,50 @@
         animalHeight
       );
 
-      morphFromDistance = getSignedDistanceField(
-        morphFromCtx.getImageData(0, 0, MORPH_GRID_WIDTH, gridHeight)
+      morphFromPoints = resampleContour(
+        getLargestContour(morphFromCtx.getImageData(0, 0, MORPH_GRID_WIDTH, gridHeight)),
+        MORPH_CONTOUR_POINT_COUNT
       );
-      morphToDistance = getSignedDistanceField(
-        morphToCtx.getImageData(0, 0, MORPH_GRID_WIDTH, gridHeight)
+      const animalContour = resampleContour(
+        getLargestContour(morphToCtx.getImageData(0, 0, MORPH_GRID_WIDTH, gridHeight)),
+        MORPH_CONTOUR_POINT_COUNT
       );
-      if (!morphFromDistance.some(distance => distance >= 0) ||
-          !morphToDistance.some(distance => distance >= 0)) {
+      if (!morphFromPoints || !animalContour) {
         throw new Error("人物または動物のマスク形状が空です。");
       }
-      morphPixels = morphResultCtx.createImageData(MORPH_GRID_WIDTH, gridHeight);
+      morphToPoints = alignMorphContours(morphFromPoints, animalContour);
     }
 
     function renderShapeMorph(progress) {
-      if (!morphFromDistance || !morphToDistance || !morphPixels) return false;
+      if (!morphFromPoints || !morphToPoints) return false;
 
-      for (let i = 0; i < morphFromDistance.length; i++) {
-        const distance = morphFromDistance[i] * (1 - progress) + morphToDistance[i] * progress;
-        const p = i * 4;
-        morphPixels.data[p] = 212;
-        morphPixels.data[p + 1] = 20;
-        morphPixels.data[p + 2] = 142;
-        // 距離場を補間して1本の輪郭を変形し、境界には少し滑らかな縁を付けます。
-        morphPixels.data[p + 3] = Math.round(Math.max(0, Math.min(1, 0.5 + distance)) * 255);
+      morphResultCtx.clearRect(0, 0, MORPH_GRID_WIDTH, morphResultCanvas.height);
+      morphResultCtx.beginPath();
+      const points = morphFromPoints.map((from, index) => {
+        const to = morphToPoints[index];
+        return {
+          x: from.x + (to.x - from.x) * progress,
+          y: from.y + (to.y - from.y) * progress
+        };
+      });
+      const firstMidpoint = {
+        x: (points[points.length - 1].x + points[0].x) / 2,
+        y: (points[points.length - 1].y + points[0].y) / 2
+      };
+      morphResultCtx.moveTo(firstMidpoint.x, firstMidpoint.y);
+      for (let index = 0; index < points.length; index++) {
+        const point = points[index];
+        const next = points[(index + 1) % points.length];
+        morphResultCtx.quadraticCurveTo(
+          point.x,
+          point.y,
+          (point.x + next.x) / 2,
+          (point.y + next.y) / 2
+        );
       }
-      morphResultCtx.putImageData(morphPixels, 0, 0);
+      morphResultCtx.closePath();
+      morphResultCtx.fillStyle = PINK_SHAPE_COLOR;
+      morphResultCtx.fill();
       return true;
     }
 
@@ -566,6 +722,7 @@
         meterPercent: Number((metrics.progress * 100).toFixed(1)),
         animalIndex: selected,
         candidateAnimalIndex: currentGlobalAnimalIndex,
+        animalProgress: currentAnimalSelectionProgress,
         currentArea,
         qrSessionId,
         areaHistory,
@@ -593,14 +750,20 @@
       );
       const progress = 1 - occupancyProgress;
       smoothedPersonProgress += (progress - smoothedPersonProgress) * 0.08;
+      // 実測値に使われない端を避けるため、判定位置だけ少し小さい動物側へ移します。
+      const animalSelectionProgress = Math.max(
+        0,
+        Math.min(1, smoothedPersonProgress - ANIMAL_SELECTION_PROGRESS_OFFSET)
+      );
       let globalIndex = animals.length - 1;
       for (let i = 0; i < animals.length - 1; i++) {
-        if (smoothedPersonProgress < animalProgressBoundaries[i + 1]) {
+        if (animalSelectionProgress < animalProgressBoundaries[i + 1]) {
           globalIndex = i;
           break;
         }
       }
       currentGlobalAnimalIndex = globalIndex;
+      currentAnimalSelectionProgress = animalSelectionProgress;
       const availableIndexes = getAvailableAnimalIndexes();
       // 今の進行度までに現れる解放済み動物のうち、最後のものを選びます。
       // 未解放動物の区間では直前の解放済み動物を維持します。
@@ -611,12 +774,12 @@
       if (selected >= 0 && index !== selected) {
         if (
           index > selected &&
-          smoothedPersonProgress < animalProgressBoundaries[index] + ANIMAL_SWITCH_HYSTERESIS
+          animalSelectionProgress < animalProgressBoundaries[index] + ANIMAL_SWITCH_HYSTERESIS
         ) {
           index = selected;
         } else if (
           index < selected &&
-          smoothedPersonProgress > animalProgressBoundaries[selected] - ANIMAL_SWITCH_HYSTERESIS
+          animalSelectionProgress > animalProgressBoundaries[selected] - ANIMAL_SWITCH_HYSTERESIS
         ) {
           index = selected;
         }
@@ -628,9 +791,8 @@
       animalStableSince = null;
       animationStartedAt = null;
       animationPlayedForSelection = false;
-      morphFromDistance = null;
-      morphToDistance = null;
-      morphPixels = null;
+      morphFromPoints = null;
+      morphToPoints = null;
       morphPreparationFailed = false;
       animal.classList.remove("show");
       window.clearTimeout(animalChangeTimer);
@@ -969,7 +1131,7 @@
             const fadeOut = 1 - disappearProgress;
 
             if (
-              !morphFromDistance &&
+              !morphFromPoints &&
               !morphPreparationFailed &&
               animalShapeCanvas.width &&
               animalShapeCanvas.height
