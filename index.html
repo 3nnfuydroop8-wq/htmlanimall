@@ -54,6 +54,37 @@
       height: 100%;
     }
 
+    .composition-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .composition-grid .line {
+      position: absolute;
+      background: #f7f8f8;
+    }
+
+    .composition-grid .vertical {
+      top: 0;
+      bottom: 0;
+      width: 0.25pt;
+      transform: translateX(-50%);
+    }
+
+    .composition-grid .vertical:first-child { left: 33.333333%; }
+    .composition-grid .vertical:nth-child(2) { left: 66.666667%; }
+
+    .composition-grid .horizontal {
+      left: 0;
+      right: 0;
+      height: 0.25pt;
+      transform: translateY(-50%);
+    }
+
+    .composition-grid .horizontal:nth-child(3) { top: 33.333333%; }
+    .composition-grid .horizontal:nth-child(4) { top: 66.666667%; }
+
     #source {
       position: fixed;
       width: 2px;
@@ -222,6 +253,12 @@
     <div class="sky" aria-hidden="true"></div>
     <div class="grass" aria-hidden="true"></div>
     <canvas id="scene" aria-label="カメラ映像と草原背景"></canvas>
+    <div class="composition-grid" aria-hidden="true">
+      <div class="line vertical"></div>
+      <div class="line vertical"></div>
+      <div class="line horizontal"></div>
+      <div class="line horizontal"></div>
+    </div>
     <video id="source" autoplay playsinline muted></video>
 
     <div class="topbar">
@@ -372,6 +409,9 @@
     const usesMobileAnimalRange = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 768;
     const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.06 : 0.04;
     const ANIMAL_STABLE_DURATION_MS = 1500;
+    const WHITE_FLASH_HOLD_MS = 50;
+    const WHITE_FLASH_FADE_OUT_MS = 310;
+    const WHITE_FLASH_DURATION_MS = WHITE_FLASH_HOLD_MS + WHITE_FLASH_FADE_OUT_MS;
     const ACCENT_FADE_IN_MS = 500;
     const ACCENT_HOLD_MS = 1000;
     const CYAN_FADE_OUT_MS = 800;
@@ -1084,14 +1124,15 @@
 
           if (animationStartedAt !== null) {
             const animationElapsed = now - animationStartedAt;
-            const fadeInProgress = Math.min(1, animationElapsed / ACCENT_FADE_IN_MS);
+            const effectElapsed = animationElapsed;
+            const fadeInProgress = Math.min(1, effectElapsed / ACCENT_FADE_IN_MS);
             const phaseThreeStartsAt = ACCENT_FADE_IN_MS + ACCENT_HOLD_MS;
             const moveProgress = Math.max(
               0,
-              Math.min(1, (animationElapsed - phaseThreeStartsAt) / PINK_TO_ANIMAL_DURATION_MS)
+              Math.min(1, (effectElapsed - phaseThreeStartsAt) / PINK_TO_ANIMAL_DURATION_MS)
             );
-            const phaseThreeElapsed = Math.max(0, animationElapsed - phaseThreeStartsAt);
-            const cyanOpacity = animationElapsed < phaseThreeStartsAt
+            const phaseThreeElapsed = Math.max(0, effectElapsed - phaseThreeStartsAt);
+            const cyanOpacity = effectElapsed < phaseThreeStartsAt
               ? fadeInProgress
               : Math.max(0, 1 - phaseThreeElapsed / CYAN_FADE_OUT_MS);
 
@@ -1170,6 +1211,19 @@
                 drawHeight
               );
               ctx.restore();
+            }
+
+            // 水色・ピンクと同時に始まり、最前面の白だけが約0.26秒で消えていきます。
+            if (animationElapsed < WHITE_FLASH_DURATION_MS) {
+              const flashFadeProgress = Math.max(
+                0,
+                Math.min(1, (animationElapsed - WHITE_FLASH_HOLD_MS) / WHITE_FLASH_FADE_OUT_MS)
+              );
+              const easedFlashFade = flashFadeProgress * flashFadeProgress * (3 - 2 * flashFadeProgress);
+              ctx.globalAlpha = 1 - easedFlashFade;
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, w, h);
+              ctx.globalAlpha = 1;
             }
           }
         }
