@@ -351,6 +351,7 @@
     let segmenter;
     let lastFrame = 0;
     let selected = -1;
+    let currentGlobalAnimalIndex = 0;
     let lastStatsUpdate = 0;
     let lastUnitySend = 0;
     let loggedUnitySend = false;
@@ -563,6 +564,8 @@
         progress: Number(metrics.progress.toFixed(3)),
         meterPercent: Number((metrics.progress * 100).toFixed(1)),
         animalIndex: selected,
+        candidateAnimalIndex: currentGlobalAnimalIndex,
+        areaHistory,
         animal: animals[selected]?.[1] ?? null,
         gyroAvailable: gyroRotationRate.available,
         gyroX: gyroRotationRate.x,
@@ -594,6 +597,7 @@
           break;
         }
       }
+      currentGlobalAnimalIndex = globalIndex;
       const availableIndexes = getAvailableAnimalIndexes();
       // 今の進行度までに現れる解放済み動物のうち、最後のものを選びます。
       // 未解放動物の区間では直前の解放済み動物を維持します。
