@@ -248,6 +248,7 @@
     const pageParams = new URLSearchParams(location.search);
     const unityWsOverride = pageParams.get("unityWs");
     const currentArea = pageParams.get("area")?.trim().toLowerCase();
+    const qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const areaHistoryKey = "grasslandAnimalAreaHistory";
     const supportedAreas = ["a", "b", "c"];
     const qrHistoryOutput = document.querySelector("#qrHistory");
@@ -565,6 +566,8 @@
         meterPercent: Number((metrics.progress * 100).toFixed(1)),
         animalIndex: selected,
         candidateAnimalIndex: currentGlobalAnimalIndex,
+        currentArea,
+        qrSessionId,
         areaHistory,
         animal: animals[selected]?.[1] ?? null,
         gyroAvailable: gyroRotationRate.available,
