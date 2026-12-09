@@ -24,7 +24,11 @@
 
     .stage {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       background: #a9d5ee;
       --grass-height: 20%;
@@ -629,7 +633,7 @@
       return bestPoints;
     }
 
-    function prepareShapeMorph(maskCrop, canvasWidth, canvasHeight) {
+    function prepareShapeMorph(maskRect, canvasWidth, canvasHeight) {
       const gridHeight = Math.max(1, Math.round(MORPH_GRID_WIDTH * canvasHeight / canvasWidth));
       for (const morphCanvas of [morphFromCanvas, morphToCanvas, morphResultCanvas]) {
         morphCanvas.width = MORPH_GRID_WIDTH;
@@ -642,14 +646,14 @@
       morphFromCtx.scale(-1, 1);
       morphFromCtx.drawImage(
         maskCanvas,
-        maskCrop.sx,
-        maskCrop.sy,
-        maskCrop.sw,
-        maskCrop.sh,
         0,
         0,
-        MORPH_GRID_WIDTH,
-        gridHeight
+        maskCanvas.width,
+        maskCanvas.height,
+        maskRect.x / canvasWidth * MORPH_GRID_WIDTH,
+        maskRect.y / canvasHeight * gridHeight,
+        maskRect.width / canvasWidth * MORPH_GRID_WIDTH,
+        maskRect.height / canvasHeight * gridHeight
       );
       morphFromCtx.restore();
 
@@ -868,36 +872,33 @@
     }
 
     function resize() {
+      const stageRect = canvas.parentElement.getBoundingClientRect();
       const dpr = Math.min(devicePixelRatio || 1, 2);
-      canvas.width = Math.round(innerWidth * dpr);
-      canvas.height = Math.round(innerHeight * dpr);
+      const width = Math.max(1, Math.round(stageRect.width * dpr));
+      const height = Math.max(1, Math.round(stageRect.height * dpr));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
     }
 
-    addEventListener("resize", resize);
+    addEventListener("resize", resize, { passive: true });
+    addEventListener("orientationchange", () => window.setTimeout(resize, 120), { passive: true });
+    window.visualViewport?.addEventListener("resize", resize, { passive: true });
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(resize).observe(canvas.parentElement);
+    }
     resize();
 
-    /*
-     * 画面を埋めるための切り取り範囲を計算します。
-     * 映像とマスクに同じ計算を使うことで、人物の位置がずれにくくなります。
-     */
-    function getCoverCrop(sourceWidth, sourceHeight, targetWidth, targetHeight) {
-      const sourceAspect = sourceWidth / sourceHeight;
-      const targetAspect = targetWidth / targetHeight;
-
-      let sx = 0;
-      let sy = 0;
-      let sw = sourceWidth;
-      let sh = sourceHeight;
-
-      if (sourceAspect > targetAspect) {
-        sw = sourceHeight * targetAspect;
-        sx = (sourceWidth - sw) / 2;
-      } else {
-        sh = sourceWidth / targetAspect;
-        sy = (sourceHeight - sh) / 2;
-      }
-
-      return { sx, sy, sw, sh };
+    // 元映像全体が見えるように、画面内へ縦横比を保って収める表示枠を計算します。
+    function getContainRect(sourceWidth, sourceHeight, targetWidth, targetHeight) {
+      const scale = Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
+      const width = sourceWidth * scale;
+      const height = sourceHeight * scale;
+      return {
+        x: (targetWidth - width) / 2,
+        y: (targetHeight - height) / 2,
+        width,
+        height
+      };
     }
 
     async function startCamera() {
@@ -1030,17 +1031,11 @@
           personCanvas.height = h;
 
           const values = mask.getAsUint8Array();
-          // マスクを画面全体にcover表示するため、元マスク上の面積を
-          // 表示範囲外に切れる部分を除いて集計します。
-          const videoCropForArea = getCoverCrop(mask.width, mask.height, w, h);
+          // 映像全体を縦横比を保って画面に収め、余白も含めた実際の表示面積で判定します。
+          const maskRect = getContainRect(mask.width, mask.height, w, h);
           let visiblePersonPixels = 0;
-          const cropLeft = Math.max(0, Math.ceil(videoCropForArea.sx));
-          const cropRight = Math.min(mask.width, Math.floor(videoCropForArea.sx + videoCropForArea.sw));
-          const cropTop = Math.max(0, Math.ceil(videoCropForArea.sy));
-          const cropBottom = Math.min(mask.height, Math.floor(videoCropForArea.sy + videoCropForArea.sh));
           for (let y = 0; y < mask.height; y++) {
-            if (y < cropTop || y >= cropBottom) continue;
-            for (let x = cropLeft; x < cropRight; x++) {
+            for (let x = 0; x < mask.width; x++) {
               const index = y * mask.width + x;
               if (values[index] !== 0) visiblePersonPixels++;
             }
@@ -1069,49 +1064,37 @@
 
           maskCtx.putImageData(pixels, 0, 0);
 
-          const videoCrop = getCoverCrop(
-            video.videoWidth,
-            video.videoHeight,
-            w,
-            h
-          );
-
-          const maskCrop = getCoverCrop(
-            mask.width,
-            mask.height,
-            w,
-            h
-          );
+          const videoRect = getContainRect(video.videoWidth, video.videoHeight, w, h);
 
           personCtx.clearRect(0, 0, w, h);
 
           /*
-           * 映像とマスクを同じ比率で切り取って合成します。
+           * 映像とマスクを同じ比率で画面内に収めて合成します。
            * その後、合成済みの人物映像全体を左右反転します。
            */
           personCtx.drawImage(
             video,
-            videoCrop.sx,
-            videoCrop.sy,
-            videoCrop.sw,
-            videoCrop.sh,
             0,
             0,
-            w,
-            h
+            video.videoWidth,
+            video.videoHeight,
+            videoRect.x,
+            videoRect.y,
+            videoRect.width,
+            videoRect.height
           );
 
           personCtx.globalCompositeOperation = "destination-in";
           personCtx.drawImage(
             maskCanvas,
-            maskCrop.sx,
-            maskCrop.sy,
-            maskCrop.sw,
-            maskCrop.sh,
             0,
             0,
-            w,
-            h
+            maskCanvas.width,
+            maskCanvas.height,
+            maskRect.x,
+            maskRect.y,
+            maskRect.width,
+            maskRect.height
           );
           personCtx.globalCompositeOperation = "source-over";
 
@@ -1179,7 +1162,7 @@
               animalShapeCanvas.height
             ) {
               try {
-                prepareShapeMorph(maskCrop, w, h);
+                prepareShapeMorph(maskRect, w, h);
               } catch (error) {
                 // file:// などでPNGの画素を読み出せない場合も、従来のピンク移動は続けます。
                 morphPreparationFailed = true;
@@ -1195,20 +1178,24 @@
               ctx.globalAlpha = 1;
             } else if (pinkOpacity > 0) {
               // 補間できない環境でも、元の人物シェイプの移動・縮小・フェードを保ちます。
+              const fitX = maskRect.x / w * drawWidth;
+              const fitY = maskRect.y / h * drawHeight;
+              const fitWidth = maskRect.width / w * drawWidth;
+              const fitHeight = maskRect.height / h * drawHeight;
               ctx.save();
-              ctx.translate(w, 0);
+              ctx.translate(drawX + drawWidth, drawY);
               ctx.scale(-1, 1);
               ctx.globalAlpha = pinkOpacity;
               ctx.drawImage(
                 maskCanvas,
-                maskCrop.sx,
-                maskCrop.sy,
-                maskCrop.sw,
-                maskCrop.sh,
-                w - drawX - drawWidth,
-                drawY,
-                drawWidth,
-                drawHeight
+                0,
+                0,
+                maskCanvas.width,
+                maskCanvas.height,
+                fitX,
+                fitY,
+                fitWidth,
+                fitHeight
               );
               ctx.restore();
             }
