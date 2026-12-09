@@ -411,7 +411,8 @@
     const MAX_PERSON_OCCUPANCY = 0.85;
     const ANIMAL_SWITCH_HYSTERESIS = 0.025;
     const usesMobileAnimalRange = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 768;
-    const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.06 : 0.04;
+    // スマホの表示エリア比が約63〜70%でも、最小動物まで選択できるよう判定位置を調整します。
+    const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.12 : 0.04;
     const ANIMAL_STABLE_DURATION_MS = 1500;
     const WHITE_FLASH_HOLD_MS = 50;
     const WHITE_FLASH_FADE_OUT_MS = 310;
