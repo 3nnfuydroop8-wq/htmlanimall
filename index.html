@@ -61,6 +61,7 @@
     .composition-grid {
       position: absolute;
       inset: 0;
+      z-index: 1;
       pointer-events: none;
     }
 
@@ -99,6 +100,7 @@
 
     .topbar {
       position: absolute;
+      z-index: 2;
       left: max(14px, env(safe-area-inset-left));
       top: max(12px, env(safe-area-inset-top));
       display: flex;
@@ -123,6 +125,7 @@
 
     .animal-wrap {
       position: absolute;
+      z-index: 2;
       right: max(28px, calc(env(safe-area-inset-right) + 16px));
       bottom: max(24px, calc(env(safe-area-inset-bottom) + 14px));
       width: min(38vw, 300px);
@@ -152,6 +155,7 @@
 
     .hint {
       position: absolute;
+      z-index: 2;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
@@ -180,6 +184,7 @@
 
     .stats-row {
       position: absolute;
+      z-index: 2;
       right: max(14px, env(safe-area-inset-right));
       top: max(12px, env(safe-area-inset-top));
       display: flex;
@@ -412,7 +417,7 @@
     const ANIMAL_SWITCH_HYSTERESIS = 0.025;
     const usesMobileAnimalRange = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 768;
     // スマホの表示エリア比が約63〜70%でも、最小動物まで選択できるよう判定位置を調整します。
-    const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.12 : 0.04;
+    const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.065 : 0.04;
     const ANIMAL_STABLE_DURATION_MS = 1500;
     const WHITE_FLASH_HOLD_MS = 50;
     const WHITE_FLASH_FADE_OUT_MS = 310;
@@ -889,16 +894,20 @@
     }
     resize();
 
-    // 元映像全体が見えるように、画面内へ縦横比を保って収める表示枠を計算します。
-    function getContainRect(sourceWidth, sourceHeight, targetWidth, targetHeight) {
-      const scale = Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
+    // 横画面では左右の余白をなくし、縦画面では大きく切り取らない表示枠を計算します。
+    function getResponsiveCameraRect(sourceWidth, sourceHeight, targetWidth, targetHeight) {
+      const useCover = targetWidth >= targetHeight;
+      const scale = useCover
+        ? Math.max(targetWidth / sourceWidth, targetHeight / sourceHeight)
+        : Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
       const width = sourceWidth * scale;
       const height = sourceHeight * scale;
       return {
         x: (targetWidth - width) / 2,
         y: (targetHeight - height) / 2,
         width,
-        height
+        height,
+        scale
       };
     }
 
@@ -1032,16 +1041,20 @@
           personCanvas.height = h;
 
           const values = mask.getAsUint8Array();
-          // 映像全体を縦横比を保って画面に収め、余白も含めた実際の表示面積で判定します。
-          const maskRect = getContainRect(mask.width, mask.height, w, h);
+          // 映像とマスクを画面いっぱいに表示し、画面外へ切れる部分を面積判定から除きます。
+          const maskRect = getResponsiveCameraRect(mask.width, mask.height, w, h);
           let visiblePersonPixels = 0;
-          for (let y = 0; y < mask.height; y++) {
-            for (let x = 0; x < mask.width; x++) {
+          const cropLeft = Math.max(0, Math.ceil(-maskRect.x / maskRect.scale));
+          const cropRight = Math.min(mask.width, Math.floor((w - maskRect.x) / maskRect.scale));
+          const cropTop = Math.max(0, Math.ceil(-maskRect.y / maskRect.scale));
+          const cropBottom = Math.min(mask.height, Math.floor((h - maskRect.y) / maskRect.scale));
+          for (let y = cropTop; y < cropBottom; y++) {
+            for (let x = cropLeft; x < cropRight; x++) {
               const index = y * mask.width + x;
               if (values[index] !== 0) visiblePersonPixels++;
             }
           }
-          const displayScale = Math.min(w / mask.width, h / mask.height);
+          const displayScale = maskRect.scale;
           const pixelRatio = Math.min(devicePixelRatio || 1, 2);
           const maskArea = Math.round(visiblePersonPixels * displayScale * displayScale / (pixelRatio * pixelRatio));
           const displayArea = (w / pixelRatio) * (h / pixelRatio);
@@ -1065,12 +1078,12 @@
 
           maskCtx.putImageData(pixels, 0, 0);
 
-          const videoRect = getContainRect(video.videoWidth, video.videoHeight, w, h);
+          const videoRect = getResponsiveCameraRect(video.videoWidth, video.videoHeight, w, h);
 
           personCtx.clearRect(0, 0, w, h);
 
           /*
-           * 映像とマスクを同じ比率で画面内に収めて合成します。
+           * 映像とマスクを同じ比率で画面いっぱいに合成します。
            * その後、合成済みの人物映像全体を左右反転します。
            */
           personCtx.drawImage(
