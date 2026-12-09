@@ -434,7 +434,8 @@
     const animalShapeCanvas = document.createElement("canvas");
     const animalShapeCtx = animalShapeCanvas.getContext("2d");
     const PINK_SHAPE_COLOR = "#d4148e";
-    const MORPH_GRID_WIDTH = 192;
+    // 変形用の中間Canvasを約15%高解像度にし、拡大時の輪郭の粗さを抑えます。
+    const MORPH_GRID_WIDTH = 220;
     const MORPH_CONTOUR_POINT_COUNT = 128;
     const morphFromCanvas = document.createElement("canvas");
     const morphFromCtx = morphFromCanvas.getContext("2d");
