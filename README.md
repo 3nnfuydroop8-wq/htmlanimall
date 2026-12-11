@@ -38,9 +38,3 @@
   "gyroDeltaSeconds": 0.1
 }
 
-
-```text
-https://lucky-basbousa-b89226.netlify.app/?unityWs=wss%3A%2F%2F<ランダム名>.trycloudflare.com
-```
-
-CloudflareのQuick Tunnel URLは起動のたびに変わります。トンネル稼働中はURLを知る人がUnityのWebSocketポートに接続できるため、使用後は必ず停止してください。
