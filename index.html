@@ -338,19 +338,6 @@
       outline-offset: 2px;
     }
 
-    .gyro-stats {
-      padding: 8px 11px;
-      color: #fff;
-      background: #152319bd;
-      border: 1px solid #ffffff30;
-      border-radius: 12px;
-      font-size: 12px;
-      line-height: 1.5;
-      font-variant-numeric: tabular-nums;
-      backdrop-filter: blur(10px);
-      white-space: nowrap;
-    }
-
   </style>
 </head>
 <body>
@@ -376,7 +363,6 @@
 
     <div class="stats-row">
       <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
-      <output id="gyroStats" class="gyro-stats" aria-live="polite">ジャイロ: 許可待ち<br>X: --　Y: --　Z: -- °/秒</output>
     </div>
     <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
     <button id="resetHistoryButton" class="reset-history-button" type="button" aria-expanded="false">
@@ -451,7 +437,6 @@
     const animal = document.querySelector("#animal");
     const animalWrap = document.querySelector(".animal-wrap");
     const maskStats = document.querySelector("#maskStats");
-    const gyroStats = document.querySelector("#gyroStats");
 
     const animals = [
       ["0rat.png", "ねずみ"],
@@ -1018,23 +1003,17 @@
           typeof DeviceMotionEvent.requestPermission === "function") {
         try {
           const permission = await DeviceMotionEvent.requestPermission();
-          if (permission !== "granted") {
-            gyroStats.innerHTML = "ジャイロ: 許可されていません<br>X: --　Y: --　Z: -- °/秒";
-          }
+          if (permission !== "granted") console.info("ジャイロセンサーの使用が許可されませんでした。");
         } catch (error) {
-          gyroStats.innerHTML = "ジャイロ: 許可エラー<br>X: --　Y: --　Z: -- °/秒";
           console.warn("ジャイロセンサーの許可を取得できませんでした。", error);
         }
       }
 
-      if (typeof DeviceMotionEvent === "undefined") {
-        gyroStats.innerHTML = "ジャイロ: 非対応<br>X: --　Y: --　Z: -- °/秒";
-      } else if (!gyroListenerAdded) {
+      if (typeof DeviceMotionEvent !== "undefined" && !gyroListenerAdded) {
         addEventListener("devicemotion", event => {
           const rate = event.rotationRate;
           if (!rate || !Number.isFinite(rate.alpha) || !Number.isFinite(rate.beta) || !Number.isFinite(rate.gamma)) {
             gyroRotationRate = { available: false, x: 0, y: 0, z: 0 };
-            gyroStats.innerHTML = "ジャイロ: 値を取得できません<br>X: --　Y: --　Z: -- °/秒";
             return;
           }
 
@@ -1045,7 +1024,6 @@
             y: Number(rate.gamma.toFixed(1)),
             z: Number(rate.alpha.toFixed(1))
           };
-          gyroStats.innerHTML = `ジャイロ: 取得中<br>X: ${rate.beta.toFixed(1)}　Y: ${rate.gamma.toFixed(1)}　Z: ${rate.alpha.toFixed(1)} °/秒`;
         });
         gyroListenerAdded = true;
       }
