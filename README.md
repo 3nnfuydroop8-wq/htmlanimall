@@ -37,19 +37,4 @@
   "gyroZ": 1.2,
   "gyroDeltaSeconds": 0.1
 }
-```
 
-NetlifyはHTTPSなので、スマートフォンのブラウザーから通常の `ws://` には接続できません。UnityサーバーのTLS設定を変えずに試すには、Unityを起動したPCでCloudflare Tunnelを起動して、HTTPS/WSSをローカルの `ws://localhost:7777` へ中継します。`cloudflared` をインストールしてから、PCのターミナルで次を実行してください。
-
-```sh
-brew install cloudflared
-cloudflared tunnel --url http://localhost:7777
-```
-
-表示された `https://<ランダム名>.trycloudflare.com` のホスト名を使い、スマートフォンでは次の形式で開きます。トンネルを終了するときはPCのターミナルで `Ctrl+C` を押してください。
-
-```text
-https://lucky-basbousa-b89226.netlify.app/?unityWs=wss%3A%2F%2F<ランダム名>.trycloudflare.com
-```
-
-CloudflareのQuick Tunnel URLは起動のたびに変わります。トンネル稼働中はURLを知る人がUnityのWebSocketポートに接続できるため、使用後は必ず停止してください。
