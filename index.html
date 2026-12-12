@@ -285,6 +285,7 @@
       right: max(14px, env(safe-area-inset-right));
       top: max(12px, env(safe-area-inset-top));
       display: flex;
+      flex-direction: row-reverse;
       align-items: flex-start;
       gap: 8px;
       pointer-events: none;
@@ -293,10 +294,8 @@
     .stats-row .mask-stats { position: static; }
 
     .qr-history {
-      position: absolute;
-      left: max(14px, env(safe-area-inset-left));
-      bottom: max(12px, env(safe-area-inset-bottom));
-      z-index: 2;
+      position: static;
+      align-self: flex-end;
       max-width: calc(100vw - 28px);
       padding: 8px 11px;
       color: #fff;
@@ -361,8 +360,8 @@
 
     <div class="stats-row">
       <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
+      <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
     </div>
-    <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
     <button id="resetHistoryButton" class="reset-history-button" type="button" aria-expanded="false">
       履歴をリセット
     </button>
