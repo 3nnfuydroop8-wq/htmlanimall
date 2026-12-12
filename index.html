@@ -56,11 +56,7 @@
 
     .stage {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
+      inset: 0;
       overflow: hidden;
       background: #a9d5ee;
       --grass-height: 20%;
@@ -963,7 +959,13 @@
     }
 
     function resize() {
-      const stageRect = canvas.parentElement.getBoundingClientRect();
+      const stage = canvas.parentElement;
+      const viewportWidth = Math.round(window.visualViewport?.width || window.innerWidth);
+      const viewportHeight = Math.round(window.visualViewport?.height || window.innerHeight);
+      stage.style.width = `${viewportWidth}px`;
+      stage.style.height = `${viewportHeight}px`;
+
+      const stageRect = stage.getBoundingClientRect();
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(stageRect.width * dpr));
       const height = Math.max(1, Math.round(stageRect.height * dpr));
@@ -972,7 +974,10 @@
     }
 
     addEventListener("resize", resize, { passive: true });
-    addEventListener("orientationchange", () => window.setTimeout(resize, 120), { passive: true });
+    addEventListener("orientationchange", () => {
+      // iOS Safariは回転直後に古いviewport寸法を返すことがあるため、更新完了後にも再計測します。
+      [0, 120, 320, 600].forEach(delay => window.setTimeout(resize, delay));
+    }, { passive: true });
     window.visualViewport?.addEventListener("resize", resize, { passive: true });
     if ("ResizeObserver" in window) {
       new ResizeObserver(resize).observe(canvas.parentElement);
