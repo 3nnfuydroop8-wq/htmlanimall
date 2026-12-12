@@ -91,32 +91,26 @@
       inset: 0;
       z-index: 1;
       pointer-events: none;
+      background-image:
+        linear-gradient(90deg,
+          transparent calc(33.333333% - 0.125pt),
+          #f7f8f8 calc(33.333333% - 0.125pt),
+          #f7f8f8 calc(33.333333% + 0.125pt),
+          transparent calc(33.333333% + 0.125pt),
+          transparent calc(66.666667% - 0.125pt),
+          #f7f8f8 calc(66.666667% - 0.125pt),
+          #f7f8f8 calc(66.666667% + 0.125pt),
+          transparent calc(66.666667% + 0.125pt)),
+        linear-gradient(180deg,
+          transparent calc(33.333333% - 0.125pt),
+          #f7f8f8 calc(33.333333% - 0.125pt),
+          #f7f8f8 calc(33.333333% + 0.125pt),
+          transparent calc(33.333333% + 0.125pt),
+          transparent calc(66.666667% - 0.125pt),
+          #f7f8f8 calc(66.666667% - 0.125pt),
+          #f7f8f8 calc(66.666667% + 0.125pt),
+          transparent calc(66.666667% + 0.125pt));
     }
-
-    .composition-grid .line {
-      position: absolute;
-      background: #f7f8f8;
-    }
-
-    .composition-grid .vertical {
-      top: 0;
-      bottom: 0;
-      width: 0.25pt;
-      transform: translateX(-50%);
-    }
-
-    .composition-grid .vertical:first-child { left: 33.333333%; }
-    .composition-grid .vertical:nth-child(2) { left: 66.666667%; }
-
-    .composition-grid .horizontal {
-      left: 0;
-      right: 0;
-      height: 0.25pt;
-      transform: translateY(-50%);
-    }
-
-    .composition-grid .horizontal:nth-child(3) { top: 33.333333%; }
-    .composition-grid .horizontal:nth-child(4) { top: 66.666667%; }
 
     #source {
       position: fixed;
@@ -342,10 +336,6 @@
     <div class="grass" aria-hidden="true"></div>
     <canvas id="scene" aria-label="カメラ映像と草原背景"></canvas>
     <div class="composition-grid" aria-hidden="true">
-      <div class="line vertical"></div>
-      <div class="line vertical"></div>
-      <div class="line horizontal"></div>
-      <div class="line horizontal"></div>
     </div>
     <video id="source" autoplay playsinline muted></video>
 
