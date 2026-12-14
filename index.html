@@ -439,20 +439,22 @@
       top: var(--label-y);
       width: 32%;
       padding: 2px;
-      color: #2c4992;
+      color: var(--label-color, #fff100);
       font-family: "Zen Maru Gothic", sans-serif;
-      font-size: clamp(25px, 4.4vw, 54px);
+      font-size: clamp(12.5px, 2.2vw, 27px);
       font-weight: 700;
       line-height: 1.15;
       text-align: center;
       text-shadow: 1px 2px 3px #0005;
       opacity: .78;
       transform: translate(-50%, -50%) rotate(var(--label-angle));
-      transition: opacity 200ms ease, text-shadow 200ms ease;
+      transition: opacity 200ms ease, color 200ms ease, font-size 200ms ease, text-shadow 200ms ease;
       pointer-events: auto;
     }
 
     .area-wheel-label.selected {
+      color: #2c4992;
+      font-size: clamp(25px, 4.4vw, 54px);
       opacity: 1;
       text-shadow: 0 0 8px #fff, 1px 2px 3px #0006;
     }
@@ -658,6 +660,8 @@
       label.className = "area-wheel-label";
       label.dataset.area = areaKey;
       label.textContent = area.name;
+      // 背景の円と重なった時に読めるよう、未選択文字はエリア色の反対色にします。
+      label.style.setProperty("--label-color", area.region === "東園" ? "#f29100" : "#fff100");
       label.style.setProperty("--label-x", `${50 + Math.cos(radians) * 37}%`);
       label.style.setProperty("--label-y", `${50 + Math.sin(radians) * 37}%`);
       label.style.setProperty("--label-angle", `${angle}deg`);
