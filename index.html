@@ -943,7 +943,8 @@
         animal.alt = animals[index][1];
         animal.style.setProperty(
           "--animal-scale",
-          (0.4 + index * 0.1).toFixed(1)
+          // 0 rat は0.25倍、最後の動物でも0.85倍に抑え、画面からはみ出しにくくします。
+          (0.25 + (index / Math.max(1, animals.length - 1)) * 0.6).toFixed(3)
         );
         animal.onerror = () =>
           console.warn(`画像が見つかりません: image/${animals[index][0]}`);
