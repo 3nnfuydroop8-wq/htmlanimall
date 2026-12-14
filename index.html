@@ -350,10 +350,17 @@
       gap: 3px;
       text-shadow: 2px 3px 4px #0007;
       transform-origin: calc(0px - var(--area-name-left-inset) - var(--area-name-icon-size) - var(--area-name-gap)) calc(100% + var(--area-name-bottom-inset));
-      transition: transform 600ms cubic-bezier(.2, .8, .2, 1);
     }
 
-    .area-name.rotated .area-name-copy { transform: rotate(-45deg); }
+    .area-name.rotated .area-name-copy {
+      animation: area-name-drop-then-rotate 900ms cubic-bezier(.2, .8, .2, 1) both;
+    }
+
+    @keyframes area-name-drop-then-rotate {
+      0% { transform: translateY(0) rotate(0deg); }
+      55% { transform: translateY(50%) rotate(0deg); }
+      100% { transform: rotate(-45deg) translateY(50%); }
+    }
 
     .area-name-region {
       color: #fff;
