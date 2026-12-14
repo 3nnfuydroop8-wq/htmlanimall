@@ -384,7 +384,7 @@
       color: #2c4992;
       font-size: clamp(25px, 4.4vw, 54px);
       line-height: 1.2;
-      overflow-wrap: anywhere;
+      white-space: pre-line;
     }
 
     .area-decoration {
@@ -444,6 +444,7 @@
       font-size: clamp(12.5px, 2.2vw, 27px);
       font-weight: 700;
       line-height: 1.15;
+      white-space: pre;
       text-align: center;
       text-shadow: 1px 2px 3px #0005;
       opacity: .78;
@@ -455,8 +456,9 @@
     .area-wheel-label.selected {
       color: #2c4992;
       font-size: clamp(25px, 4.4vw, 54px);
-      opacity: 1;
-      text-shadow: 0 0 8px #fff, 1px 2px 3px #0006;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
     }
 
     .area-decoration-center {
@@ -476,6 +478,33 @@
     .area-decoration-circle.expanded .area-decoration-center {
       opacity: 1;
       transform: translate(-50%, -50%) scale(.85);
+    }
+
+    .area-wheel-icons {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: var(--base-circle-diameter);
+      aspect-ratio: 1;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(.85);
+      pointer-events: none;
+      transition: opacity 250ms ease;
+    }
+
+    .area-decoration-circle.expanded .area-wheel-icons {
+      opacity: 1;
+    }
+
+    .area-wheel-icon {
+      position: absolute;
+      left: var(--icon-x);
+      top: var(--icon-y);
+      width: clamp(24px, 7vw, 52px);
+      height: clamp(24px, 7vw, 52px);
+      object-fit: contain;
+      filter: drop-shadow(1px 2px 2px #0004);
+      transform: translate(-50%, -50%);
     }
 
     .area-decoration-dot {
@@ -567,6 +596,7 @@
     <div class="area-decoration">
       <button id="areaDecorationCircle" class="area-decoration-circle" type="button" aria-label="円を広げる" aria-expanded="false">
         <span class="area-decoration-center" aria-hidden="true"></span>
+        <span id="areaWheelIcons" class="area-wheel-icons" aria-hidden="true"></span>
         <span id="areaDecorationDots" class="area-decoration-dots" aria-hidden="true" hidden>
           <span class="area-decoration-dot area-decoration-dot-one"></span>
           <span class="area-decoration-dot area-decoration-dot-two"></span>
@@ -593,13 +623,13 @@
     const areaHistoryKey = "grasslandAnimalAreaHistory";
     const supportedAreas = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
     const areaDisplayNames = {
-      a: { region: "西園", name: "子ども動物園 すてっぷ", icon: "image/usausa.png" },
+      a: { region: "西園", name: "子ども動物園\nすてっぷ", icon: "image/usausa.png" },
       b: { region: "西園", name: "アフリカの動物", icon: "image/kirikiri.png" },
-      c: { region: "東園", name: "ホッキョクグマとアザラシの海", icon: "image/sirosiro.png" },
+      c: { region: "東園", name: "ホッキョクグマ\nとアザラシの海", icon: "image/sirosiro.png" },
       d: { region: "東園", name: "クマたちの丘", icon: "image/kumakuma.png" },
       // アイアイ用の画像は後で差し替え予定。仮にワオキツネザル画像を使います。
-      e: { region: "西園", name: "アイアイのすむ森", icon: "image/3waokitune.png" },
-      f: { region: "東園", name: "ゴリラ・トラのすむ森", icon: "image/gorigori.png" },
+      e: { region: "西園", name: "アイアイの\nすむ森", icon: "image/3waokitune.png" },
+      f: { region: "東園", name: "ゴリラ\nトラのすむ森", icon: "image/gorigori.png" },
       g: { region: "西園", name: "両生爬虫類館", icon: "image/waniwani.png" },
       h: { region: "東園", name: "ゾウのすむ森", icon: "image/zouzou.png" },
       i: { region: "西園", name: "パンダのもり", icon: "image/panpan.png" }
@@ -609,6 +639,7 @@
     const areaDecorationCircle = document.querySelector("#areaDecorationCircle");
     const areaDecorationDots = document.querySelector("#areaDecorationDots");
     const areaWheelLabels = document.querySelector("#areaWheelLabels");
+    const areaWheelIcons = document.querySelector("#areaWheelIcons");
     const resetHistoryButton = document.querySelector("#resetHistoryButton");
     const areaWheelOrder = ["e", "g", "b", "i", "a", "h", "d", "f", "c"];
     const AREA_WHEEL_STEP_DEGREES = 40;
@@ -670,6 +701,15 @@
       label.style.setProperty("--label-y", `${50 + Math.sin(radians) * 37}%`);
       label.style.setProperty("--label-angle", `${angle}deg`);
       areaWheelLabels.append(label);
+
+      const icon = document.createElement("img");
+      icon.className = "area-wheel-icon";
+      icon.src = area.icon;
+      icon.alt = "";
+      icon.dataset.area = areaKey;
+      icon.style.setProperty("--icon-x", `${50 + Math.cos(radians) * 33}%`);
+      icon.style.setProperty("--icon-y", `${50 + Math.sin(radians) * 33}%`);
+      areaWheelIcons.append(icon);
     });
 
     areaDecorationCircle.addEventListener("click", event => {
