@@ -458,7 +458,7 @@
     ];
 
     // 17種類をマスク進行度0〜1に配分し、ネズミ側とキリン側の端だけ少し広げます。
-    const animalRangeWeights = [1.75, 1.2, ...Array(14).fill(0.95), 1.8];
+    const animalRangeWeights = [0.9, 1.2, ...Array(14).fill(0.95), 1.8];
     const totalAnimalRangeWeight = animalRangeWeights.reduce((sum, weight) => sum + weight, 0);
     const animalProgressBoundaries = [0];
     for (const weight of animalRangeWeights) {
