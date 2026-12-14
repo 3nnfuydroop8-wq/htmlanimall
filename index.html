@@ -644,6 +644,7 @@
     const areaWheelOrder = ["e", "g", "b", "i", "a", "h", "d", "f", "c"];
     const AREA_WHEEL_STEP_DEGREES = 40;
     const AREA_WHEEL_START_ANGLE = -45;
+    const AREA_WHEEL_DRAG_SENSITIVITY = 1.5;
     let areaHistory = [];
     let areaWheelRotation = 0;
     let selectedWheelArea = areaWheelOrder.includes(currentArea) ? currentArea : areaWheelOrder[0];
@@ -766,7 +767,7 @@
       const currentAngle = getPointerAngleFromCircle(event);
       const delta = ((currentAngle - dragStartPointerAngle + 540) % 360) - 180;
       if (Math.abs(delta) > 2) didDragWheel = true;
-      setAreaWheelRotation(dragStartWheelRotation + delta);
+      setAreaWheelRotation(dragStartWheelRotation + delta * AREA_WHEEL_DRAG_SENSITIVITY);
     });
 
     function finishAreaWheelDrag() {
