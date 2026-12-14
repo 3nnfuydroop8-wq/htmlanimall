@@ -317,17 +317,23 @@
     .area-name {
       position: absolute;
       z-index: 4;
-      left: max(18px, env(safe-area-inset-left));
-      bottom: max(22px, env(safe-area-inset-bottom));
+      left: 0;
+      bottom: 0;
       max-width: calc(100vw - 28px);
       display: flex;
       align-items: center;
       gap: clamp(12px, 2vw, 24px);
-      padding: 0;
+      padding-left: max(18px, env(safe-area-inset-left));
+      padding-bottom: max(22px, env(safe-area-inset-bottom));
       font-family: "Zen Maru Gothic", sans-serif;
       font-weight: 700;
       pointer-events: none;
+      transform: rotate(0deg);
+      transform-origin: left bottom;
+      transition: transform 600ms cubic-bezier(.2, .8, .2, 1);
     }
+
+    .area-name.rotated { transform: rotate(-45deg); }
 
     .area-name-icon {
       width: clamp(64px, 9vw, 112px);
@@ -364,187 +370,47 @@
       inset: 0;
       z-index: 2;
       pointer-events: none;
-      transition: z-index 0s linear 500ms;
     }
 
     .area-decoration-circle {
       position: absolute;
       left: 0;
       bottom: 0;
-      width: clamp(220px, 42vw, 500px);
+      --base-circle-diameter: clamp(220px, 42vw, 500px);
+      --expanded-circle-diameter: min(88vw, 78dvh, 620px);
+      width: var(--base-circle-diameter);
       aspect-ratio: 1;
+      padding: 0;
+      border: 0;
       transform: translate(-50%, 50%);
       border-radius: 50%;
       background: #fff100;
-      transition: width 520ms cubic-bezier(.2, .8, .2, 1), left 520ms cubic-bezier(.2, .8, .2, 1), bottom 520ms cubic-bezier(.2, .8, .2, 1), transform 520ms cubic-bezier(.2, .8, .2, 1), border-radius 520ms ease, background 250ms ease;
-      overflow: hidden;
+      backdrop-filter: none;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: width 600ms cubic-bezier(.2, .8, .2, 1);
     }
 
+    .area-decoration-circle.expanded { width: var(--expanded-circle-diameter); }
     .area-decoration-circle.west { background: #f29100; }
 
-    .area-menu-backdrop {
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      background: #0009;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 350ms ease;
-    }
-
-    .area-menu-backdrop.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .area-decoration.open {
-      z-index: 5;
-      pointer-events: auto;
-      transition-delay: 0s;
-    }
-
-    .area-decoration.open .area-decoration-circle {
-      left: max(10px, env(safe-area-inset-left));
-      bottom: max(10px, env(safe-area-inset-bottom));
-      width: min(88vw, 78dvh, 620px);
-      transform: none;
-      border-radius: 50%;
-      background: transparent;
-      box-shadow: 0 12px 40px #0005;
-    }
-
-    .area-menu-rotation {
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: conic-gradient(from -110deg, var(--area-wheel-colors, #f29100 0deg 360deg));
-      transform: rotate(0deg);
-      transition: transform 90ms linear;
-      touch-action: none;
-    }
-
-    .area-decoration:not(.open) .area-menu-rotation,
-    .area-decoration:not(.open) .area-menu-center {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .area-menu-items {
-      position: absolute;
-      inset: 0;
-    }
-
-    .area-menu-item {
+    .area-decoration-center {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 34%;
-      min-width: 0;
-      min-height: 0;
-      padding: 2px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      border: 0;
-      border-radius: 10px;
-      background: transparent;
-      backdrop-filter: none;
-      color: #fff100;
-      font-family: "Zen Maru Gothic", sans-serif;
-      font-size: clamp(10px, 1.65vw, 17px);
-      font-weight: 700;
-      line-height: 1.15;
-      text-align: center;
-      text-shadow: 1px 2px 3px #0005;
-      opacity: 0;
-      transform: translate(-50%, -50%) scale(.45);
-      transition: left 520ms cubic-bezier(.2, .8, .2, 1), top 520ms cubic-bezier(.2, .8, .2, 1), opacity 260ms ease, transform 520ms cubic-bezier(.2, .8, .2, 1);
-      cursor: pointer;
-    }
-
-    .area-menu-item.east { color: #f29100; }
-
-    .area-menu-item img {
-      width: clamp(20px, 4vw, 34px);
-      height: clamp(20px, 4vw, 34px);
-      object-fit: contain;
-    }
-
-    .area-decoration.open .area-menu-item {
-      left: var(--item-x);
-      top: var(--item-y);
-      opacity: 1;
-      transform: translate(-50%, -50%) rotate(var(--item-angle));
-    }
-
-    .area-menu-item.selected {
-      filter: drop-shadow(0 0 5px #fff);
-    }
-
-    .area-menu-center {
-      position: absolute;
-      z-index: 2;
-      left: 50%;
-      top: 50%;
-      width: 34%;
+      width: calc(var(--base-circle-diameter) / 2);
       aspect-ratio: 1;
-      padding: 8%;
-      display: grid;
-      place-items: center;
-      border: 0;
       border-radius: 50%;
-      background: #fffde9;
-      transform: translate(-50%, -50%);
-      transition: opacity 250ms ease;
-      cursor: pointer;
-    }
-
-    .area-menu-center img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .area-menu-trigger {
-      position: absolute;
-      left: 0;
-      bottom: 0;
-      z-index: 5;
-      width: clamp(190px, 36vw, 360px);
-      height: clamp(170px, 32vh, 300px);
-      padding: 0;
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      backdrop-filter: none;
+      background: #fff;
       opacity: 0;
-      cursor: pointer;
+      transform: translate(-50%, -50%) scale(0);
+      pointer-events: none;
+      transition: transform 650ms cubic-bezier(.2, .8, .2, 1), opacity 250ms ease;
     }
 
-    .area-decoration.open ~ .area-menu-trigger { display: none; }
-
-    .stage.area-menu-open .area-name-region {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-
-    .stage.area-menu-open .area-name-title {
-      opacity: 0;
-      transform: translate(-10px, 8px) scale(.85);
-    }
-
-    .stage.area-menu-open .area-name-icon {
-      opacity: 0;
-      transform: scale(.7);
-    }
-
-    .stage.area-menu-open .reset-history-button { pointer-events: none; }
-
-    .area-name-region,
-    .area-name-title,
-    .area-name-icon {
-      transition: opacity 220ms ease, transform 420ms cubic-bezier(.2, .8, .2, 1);
+    .area-decoration-circle.expanded .area-decoration-center {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
     }
 
     .area-decoration-dot {
@@ -622,22 +488,15 @@
       <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
       <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
     </div>
-    <div id="areaMenuBackdrop" class="area-menu-backdrop" aria-hidden="true"></div>
-    <div id="areaDecoration" class="area-decoration">
-      <div class="area-decoration-circle">
-        <div id="areaWheelRotation" class="area-menu-rotation">
-          <div id="areaMenuItems" class="area-menu-items"></div>
-        </div>
-        <button id="areaMenuCenter" class="area-menu-center" type="button" aria-label="エリアメニューを閉じる">
-          <img id="areaMenuCenterIcon" alt="">
-        </button>
-        <div id="areaDecorationDots" class="area-decoration-dots" hidden>
+    <div class="area-decoration">
+      <button id="areaDecorationCircle" class="area-decoration-circle" type="button" aria-label="円を広げる" aria-expanded="false">
+        <span class="area-decoration-center" aria-hidden="true"></span>
+        <span id="areaDecorationDots" class="area-decoration-dots" aria-hidden="true" hidden>
           <span class="area-decoration-dot area-decoration-dot-one"></span>
           <span class="area-decoration-dot area-decoration-dot-two"></span>
-        </div>
-      </div>
+        </span>
+      </button>
     </div>
-    <button id="areaMenuTrigger" class="area-menu-trigger" type="button" aria-label="エリアメニューを開く"></button>
     <output id="areaName" class="area-name" aria-live="polite" hidden></output>
     <button id="resetHistoryButton" class="reset-history-button" type="button" aria-expanded="false">
       履歴をリセット
@@ -670,26 +529,17 @@
     };
     const qrHistoryOutput = document.querySelector("#qrHistory");
     const areaNameOutput = document.querySelector("#areaName");
-    const areaDecorationCircle = document.querySelector(".area-decoration-circle");
+    const areaDecorationCircle = document.querySelector("#areaDecorationCircle");
     const areaDecorationDots = document.querySelector("#areaDecorationDots");
-    const areaDecoration = document.querySelector("#areaDecoration");
-    const areaMenuBackdrop = document.querySelector("#areaMenuBackdrop");
-    const areaMenuTrigger = document.querySelector("#areaMenuTrigger");
-    const areaWheelRotation = document.querySelector("#areaWheelRotation");
-    const areaMenuItems = document.querySelector("#areaMenuItems");
-    const areaMenuCenter = document.querySelector("#areaMenuCenter");
-    const areaMenuCenterIcon = document.querySelector("#areaMenuCenterIcon");
     const resetHistoryButton = document.querySelector("#resetHistoryButton");
     let areaHistory = [];
 
-    let selectedMenuArea = areaDisplayNames[currentArea] ? currentArea : "a";
-    let areaWheelAngle = 0;
-    let dragStartAngle = null;
-    let dragStartWheelAngle = 0;
-    let areaMenuOpen = false;
-    areaMenuItems.inert = true;
-    areaMenuItems.setAttribute("aria-hidden", "true");
-    areaMenuCenter.tabIndex = -1;
+    areaDecorationCircle.addEventListener("click", () => {
+      const isExpanded = areaDecorationCircle.classList.toggle("expanded");
+      areaDecorationCircle.setAttribute("aria-expanded", String(isExpanded));
+      areaDecorationCircle.setAttribute("aria-label", isExpanded ? "円を縮める" : "円を広げる");
+      areaNameOutput.classList.toggle("rotated", isExpanded);
+    });
 
     function renderAreaName(areaKey) {
       const area = areaDisplayNames[areaKey];
@@ -711,142 +561,12 @@
       areaNameOutput.replaceChildren(areaIcon, areaCopy);
       areaNameOutput.hidden = false;
       areaDecorationCircle.classList.toggle("west", area.region === "西園");
-      areaMenuCenterIcon.src = area.icon;
-      areaMenuCenterIcon.alt = "";
     }
 
     if (areaDisplayNames[currentArea]) {
       renderAreaName(currentArea);
       areaDecorationDots.hidden = false;
     }
-
-    const wheelSectorDegrees = 360 / supportedAreas.length;
-    const wheelColorStops = supportedAreas.map((areaKey, index) => {
-      const start = index * wheelSectorDegrees;
-      const end = (index + 1) * wheelSectorDegrees;
-      const color = areaDisplayNames[areaKey].region === "西園" ? "#f29100" : "#fff100";
-      return `${color} ${start}deg ${end}deg`;
-    }).join(", ");
-    areaDecorationCircle.style.setProperty("--area-wheel-colors", wheelColorStops);
-
-    function setAreaWheelAngle(angle) {
-      areaWheelAngle = angle;
-      areaWheelRotation.style.transform = `rotate(${angle}deg)`;
-    }
-
-    function markSelectedMenuArea(areaKey) {
-      selectedMenuArea = areaKey;
-      areaMenuCenterIcon.src = areaDisplayNames[areaKey].icon;
-      if (areaMenuOpen) renderAreaName(areaKey);
-      for (const item of areaMenuItems.querySelectorAll(".area-menu-item")) {
-        const isSelected = item.dataset.area === areaKey;
-        item.classList.toggle("selected", isSelected);
-        item.setAttribute("aria-pressed", String(isSelected));
-      }
-    }
-
-    function selectAreaAtTopOfWheel() {
-      let closestArea = supportedAreas[0];
-      let closestDifference = Infinity;
-      supportedAreas.forEach((areaKey, index) => {
-        const itemAngle = -90 + index * wheelSectorDegrees + areaWheelAngle;
-        const difference = Math.abs(((itemAngle + 90 + 540) % 360) - 180);
-        if (difference < closestDifference) {
-          closestDifference = difference;
-          closestArea = areaKey;
-        }
-      });
-      markSelectedMenuArea(closestArea);
-    }
-
-    function openAreaMenu() {
-      if (areaMenuOpen) return;
-      areaMenuOpen = true;
-      const selectedIndex = supportedAreas.indexOf(selectedMenuArea);
-      setAreaWheelAngle(-Math.max(0, selectedIndex) * wheelSectorDegrees);
-      areaDecoration.classList.add("open");
-      areaMenuBackdrop.classList.add("open");
-      areaMenuItems.inert = false;
-      areaMenuItems.setAttribute("aria-hidden", "false");
-      areaMenuCenter.tabIndex = 0;
-      document.querySelector(".stage").classList.add("area-menu-open");
-      areaMenuBackdrop.setAttribute("aria-hidden", "false");
-    }
-
-    function closeAreaMenu() {
-      if (!areaMenuOpen) return;
-      areaMenuOpen = false;
-      areaDecoration.classList.remove("open");
-      areaMenuBackdrop.classList.remove("open");
-      areaMenuItems.inert = true;
-      areaMenuItems.setAttribute("aria-hidden", "true");
-      areaMenuCenter.tabIndex = -1;
-      document.querySelector(".stage").classList.remove("area-menu-open");
-      areaMenuBackdrop.setAttribute("aria-hidden", "true");
-    }
-
-    supportedAreas.forEach((areaKey, index) => {
-      const area = areaDisplayNames[areaKey];
-      const item = document.createElement("button");
-      const angle = -90 + index * wheelSectorDegrees;
-      const radians = angle * Math.PI / 180;
-      item.type = "button";
-      item.className = `area-menu-item ${area.region === "東園" ? "east" : "west"}`;
-      item.dataset.area = areaKey;
-      item.setAttribute("aria-label", area.name);
-      item.setAttribute("aria-pressed", "false");
-      item.style.setProperty("--item-x", `${50 + Math.cos(radians) * 36}%`);
-      item.style.setProperty("--item-y", `${50 + Math.sin(radians) * 36}%`);
-      item.style.setProperty("--item-angle", `${angle}deg`);
-      const icon = document.createElement("img");
-      icon.src = area.icon;
-      icon.alt = "";
-      icon.setAttribute("aria-hidden", "true");
-      const label = document.createElement("span");
-      label.textContent = area.name;
-      item.append(icon, label);
-      item.addEventListener("click", event => {
-        event.stopPropagation();
-        setAreaWheelAngle(-index * wheelSectorDegrees);
-        markSelectedMenuArea(areaKey);
-      });
-      areaMenuItems.append(item);
-    });
-
-    markSelectedMenuArea(selectedMenuArea);
-    areaMenuTrigger.addEventListener("click", openAreaMenu);
-    areaMenuCenter.addEventListener("click", closeAreaMenu);
-    areaMenuBackdrop.addEventListener("click", closeAreaMenu);
-
-    function pointerAngleOnWheel(event) {
-      const rect = areaDecorationCircle.getBoundingClientRect();
-      return Math.atan2(
-        event.clientY - (rect.top + rect.height / 2),
-        event.clientX - (rect.left + rect.width / 2)
-      ) * 180 / Math.PI;
-    }
-
-    areaWheelRotation.addEventListener("pointerdown", event => {
-      if (!areaMenuOpen || event.target.closest(".area-menu-item, .area-menu-center")) return;
-      dragStartAngle = pointerAngleOnWheel(event);
-      dragStartWheelAngle = areaWheelAngle;
-      areaWheelRotation.style.transition = "none";
-      areaWheelRotation.setPointerCapture(event.pointerId);
-    });
-    areaWheelRotation.addEventListener("pointermove", event => {
-      if (dragStartAngle === null) return;
-      const currentAngle = pointerAngleOnWheel(event);
-      const delta = ((currentAngle - dragStartAngle + 540) % 360) - 180;
-      setAreaWheelAngle(dragStartWheelAngle + delta);
-    });
-    const finishAreaWheelDrag = () => {
-      if (dragStartAngle === null) return;
-      dragStartAngle = null;
-      areaWheelRotation.style.transition = "transform 90ms linear";
-      selectAreaAtTopOfWheel();
-    };
-    areaWheelRotation.addEventListener("pointerup", finishAreaWheelDrag);
-    areaWheelRotation.addEventListener("pointercancel", finishAreaWheelDrag);
 
     // 同じブラウザで読み取ったエリアを、最初に訪れた順でA〜Iの最大9つまで保存します。
     try {
