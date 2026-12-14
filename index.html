@@ -437,19 +437,26 @@
 
     const animals = [
       ["0rat.png", "ねずみ"],
-      ["1rabbit.png", "うさぎ"],
-      ["2cat.png", "ねこ"],
-      ["3chicken.png", "にわとり"],
-      ["3dog.png", "いぬ"],
-      ["5penguin.png", "ペンギン"],
-      ["6tiger.png", "とら"],
-      ["7hourse.png", "うま"],
-      ["8dear.png", "しか"]
+      ["1_1rabbit.png", "うさぎ"],
+      ["1_2chicken.png", "にわとり"],
+      ["2azarasi.png", "あざらし"],
+      ["3waokitune.png", "ワオキツネザル"],
+      ["4wani.png", "わに"],
+      ["5pengin.png", "ペンギン"],
+      ["6kuma.png", "くま"],
+      ["7panda.png", "パンダ"],
+      ["8tora.png", "とら"],
+      ["9gorira.png", "ゴリラ"],
+      ["10uma.png", "うま"],
+      ["11kaba.png", "かば"],
+      ["12sai.png", "さい"],
+      ["13hokkyoku.png", "ホッキョクグマ"],
+      ["14zou.png", "ぞう"],
+      ["15girahu.png", "きりん"]
     ];
 
-    // 実際に届きにくいネズミ側と、大きい動物側の端を少し広げます。
-    // 中間の動物の幅は大きく変えず、全体の進行度0〜1を保ちます。
-    const animalRangeWeights = [1.75, 1.2, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 1.8];
+    // 17種類をマスク進行度0〜1に配分し、ネズミ側とキリン側の端だけ少し広げます。
+    const animalRangeWeights = [1.75, 1.2, ...Array(14).fill(0.95), 1.8];
     const totalAnimalRangeWeight = animalRangeWeights.reduce((sum, weight) => sum + weight, 0);
     const animalProgressBoundaries = [0];
     for (const weight of animalRangeWeights) {
@@ -458,11 +465,12 @@
       );
     }
 
-    // 各QRエリアで解放する動物の位置（全体順: ねずみ〜しか）です。
+    // QRごとの動物指定は後で行うため、今はどのエリアからでも17種類すべてを解放します。
+    const allAnimalIndexes = animals.map((_, index) => index);
     const areaAnimalIndexes = {
-      a: [0, 1, 7],
-      b: [2, 4, 6],
-      c: [3, 5, 8]
+      a: allAnimalIndexes,
+      b: allAnimalIndexes,
+      c: allAnimalIndexes
     };
 
     function getAvailableAnimalIndexes() {
