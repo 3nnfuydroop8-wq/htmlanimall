@@ -250,7 +250,7 @@
     .animal {
       max-width: 100%;
       max-height: 100%;
-      height: calc(100dvh * var(--animal-scale, 0.92));
+      height: calc(100dvh * var(--animal-scale, 0.98));
       width: auto;
       object-fit: contain;
       transform-origin: bottom right;
@@ -946,8 +946,8 @@
         animal.style.setProperty(
           "--animal-scale",
           // 動物ごとの大きさを画面の縦幅に対する割合で指定します。
-          // ネズミは25%、最後の動物は画面高の約92%です。
-          (0.25 + (index / Math.max(1, animals.length - 1)) * 0.67).toFixed(3)
+          // ネズミは画面高の35%、最後の動物は約98%です。
+          (0.35 + (index / Math.max(1, animals.length - 1)) * 0.63).toFixed(3)
         );
         animal.onerror = () =>
           console.warn(`画像が見つかりません: image/${animals[index][0]}`);
