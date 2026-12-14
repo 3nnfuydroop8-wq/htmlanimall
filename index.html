@@ -660,8 +660,12 @@
       label.className = "area-wheel-label";
       label.dataset.area = areaKey;
       label.textContent = area.name;
-      // 背景の円と重なった時に読めるよう、未選択文字はエリア色の反対色にします。
-      label.style.setProperty("--label-color", area.region === "東園" ? "#f29100" : "#fff100");
+      // 背景の円と重なった時に読めるよう、未選択文字は基本的にエリア色の反対色にします。
+      // この4エリアは表示上の配色を反転します。
+      const reverseLabelColor = ["i", "a", "c", "f"].includes(areaKey);
+      const isEastArea = area.region === "東園";
+      const useOrangeLabel = reverseLabelColor ? !isEastArea : isEastArea;
+      label.style.setProperty("--label-color", useOrangeLabel ? "#f29100" : "#fff100");
       label.style.setProperty("--label-x", `${50 + Math.cos(radians) * 37}%`);
       label.style.setProperty("--label-y", `${50 + Math.sin(radians) * 37}%`);
       label.style.setProperty("--label-angle", `${angle}deg`);
