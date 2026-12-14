@@ -317,27 +317,26 @@
     .area-name {
       position: absolute;
       z-index: 4;
+      --area-name-left-inset: max(18px, env(safe-area-inset-left));
+      --area-name-bottom-inset: max(22px, env(safe-area-inset-bottom));
+      --area-name-icon-size: clamp(64px, 9vw, 112px);
+      --area-name-gap: clamp(12px, 2vw, 24px);
       left: 0;
       bottom: 0;
       max-width: calc(100vw - 28px);
       display: flex;
       align-items: center;
-      gap: clamp(12px, 2vw, 24px);
-      padding-left: max(18px, env(safe-area-inset-left));
-      padding-bottom: max(22px, env(safe-area-inset-bottom));
+      gap: var(--area-name-gap);
+      padding-left: var(--area-name-left-inset);
+      padding-bottom: var(--area-name-bottom-inset);
       font-family: "Zen Maru Gothic", sans-serif;
       font-weight: 700;
       pointer-events: none;
-      transform: rotate(0deg);
-      transform-origin: left bottom;
-      transition: transform 600ms cubic-bezier(.2, .8, .2, 1);
     }
 
-    .area-name.rotated { transform: rotate(-45deg); }
-
     .area-name-icon {
-      width: clamp(64px, 9vw, 112px);
-      height: clamp(64px, 9vw, 112px);
+      width: var(--area-name-icon-size);
+      height: var(--area-name-icon-size);
       flex: 0 0 auto;
       object-fit: contain;
       filter: drop-shadow(2px 3px 3px #0005);
@@ -350,7 +349,11 @@
       align-items: flex-start;
       gap: 3px;
       text-shadow: 2px 3px 4px #0007;
+      transform-origin: calc(0px - var(--area-name-left-inset) - var(--area-name-icon-size) - var(--area-name-gap)) calc(100% + var(--area-name-bottom-inset));
+      transition: transform 600ms cubic-bezier(.2, .8, .2, 1);
     }
+
+    .area-name.rotated .area-name-copy { transform: rotate(-45deg); }
 
     .area-name-region {
       color: #fff;
@@ -377,7 +380,7 @@
       left: 0;
       bottom: 0;
       --base-circle-diameter: clamp(220px, 42vw, 500px);
-      --expanded-circle-diameter: min(88vw, 78dvh, 620px);
+      --expanded-circle-diameter: min(176vw, 156dvh, 1240px);
       width: var(--base-circle-diameter);
       aspect-ratio: 1;
       padding: 0;
