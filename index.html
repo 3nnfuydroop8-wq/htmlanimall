@@ -321,6 +321,7 @@
       --area-name-bottom-inset: max(22px, env(safe-area-inset-bottom));
       --area-name-icon-size: clamp(64px, 9vw, 112px);
       --area-name-gap: clamp(12px, 2vw, 24px);
+      --area-name-outward-offset: clamp(16px, 3vw, 36px);
       left: 0;
       bottom: 0;
       max-width: calc(100vw - 28px);
@@ -353,13 +354,12 @@
     }
 
     .area-name.rotated .area-name-copy {
-      animation: area-name-drop-then-rotate 900ms cubic-bezier(.2, .8, .2, 1) both;
+      animation: area-name-rotate-outward 600ms cubic-bezier(.2, .8, .2, 1) both;
     }
 
-    @keyframes area-name-drop-then-rotate {
-      0% { transform: translateY(0) rotate(0deg); }
-      55% { transform: translateY(50%) rotate(0deg); }
-      100% { transform: rotate(-45deg) translateY(50%); }
+    @keyframes area-name-rotate-outward {
+      from { transform: rotate(0deg) translateX(0); }
+      to { transform: rotate(-45deg) translateX(var(--area-name-outward-offset)); }
     }
 
     .area-name-region {
@@ -426,7 +426,7 @@
 
     .area-decoration-circle.expanded .area-decoration-center {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      transform: translate(-50%, -50%) scale(.85);
     }
 
     .area-decoration-dot {
