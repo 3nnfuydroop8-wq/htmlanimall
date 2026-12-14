@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="image/onon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500&display=swap" rel="stylesheet">
   <script>
     (function (d) {
       var config = {
@@ -320,17 +320,23 @@
       left: max(14px, env(safe-area-inset-left));
       bottom: max(14px, env(safe-area-inset-bottom));
       max-width: calc(100vw - 28px);
-      padding: 9px 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
       color: #2c4992;
-      background: #152319d9;
-      border: 1px solid #ffffff45;
-      border-radius: 12px;
       font-size: 14px;
       line-height: 1.4;
       font-family: "Zen Maru Gothic", sans-serif;
-      font-weight: 400;
-      backdrop-filter: blur(10px);
+      font-weight: 500;
       pointer-events: none;
+    }
+
+    .area-name-icon {
+      width: 1.4em;
+      height: 1.4em;
+      flex: 0 0 auto;
+      object-fit: contain;
     }
 
     .reset-history-button {
@@ -405,15 +411,16 @@
     const areaHistoryKey = "grasslandAnimalAreaHistory";
     const supportedAreas = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
     const areaDisplayNames = {
-      a: "子ども動物園 すてっぷ",
-      b: "アフリカの動物",
-      c: "ホッキョクグマとアザラシの海",
-      d: "クマたちの丘",
-      e: "アイアイのすむ森",
-      f: "ゴリラ・トラのすむ森",
-      g: "両生爬虫類館",
-      h: "ゾウのすむ森",
-      i: "パンダのもり"
+      a: { name: "子ども動物園 すてっぷ", icon: "image/usausa.png" },
+      b: { name: "アフリカの動物", icon: "image/kirikiri.png" },
+      c: { name: "ホッキョクグマとアザラシの海", icon: "image/sirosiro.png" },
+      d: { name: "クマたちの丘", icon: "image/kumakuma.png" },
+      // アイアイ用の画像は後で差し替え予定。仮にワオキツネザル画像を使います。
+      e: { name: "アイアイのすむ森", icon: "image/3waokitune.png" },
+      f: { name: "ゴリラ・トラのすむ森", icon: "image/gorigori.png" },
+      g: { name: "両生爬虫類館", icon: "image/waniwani.png" },
+      h: { name: "ゾウのすむ森", icon: "image/zouzou.png" },
+      i: { name: "パンダのもり", icon: "image/panpan.png" }
     };
     const qrHistoryOutput = document.querySelector("#qrHistory");
     const areaNameOutput = document.querySelector("#areaName");
@@ -421,7 +428,15 @@
     let areaHistory = [];
 
     if (areaDisplayNames[currentArea]) {
-      areaNameOutput.textContent = areaDisplayNames[currentArea];
+      const area = areaDisplayNames[currentArea];
+      const areaIcon = document.createElement("img");
+      areaIcon.className = "area-name-icon";
+      areaIcon.src = area.icon;
+      areaIcon.alt = "";
+      areaIcon.setAttribute("aria-hidden", "true");
+      const areaLabel = document.createElement("span");
+      areaLabel.textContent = area.name;
+      areaNameOutput.replaceChildren(areaIcon, areaLabel);
       areaNameOutput.hidden = false;
     }
 
