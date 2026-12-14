@@ -404,17 +404,58 @@
       aspect-ratio: 1;
       padding: 0;
       border: 0;
-      transform: translate(-50%, 50%);
+      transform: translate(-50%, 50%) rotate(var(--wheel-angle, 0deg));
       border-radius: 50%;
       background: #fff100;
       backdrop-filter: none;
       pointer-events: auto;
       cursor: pointer;
-      transition: width 600ms cubic-bezier(.2, .8, .2, 1);
+      touch-action: none;
+      transition: width 600ms cubic-bezier(.2, .8, .2, 1), transform 300ms cubic-bezier(.2, .8, .2, 1), background 250ms ease;
     }
 
-    .area-decoration-circle.expanded { width: var(--expanded-circle-diameter); }
-    .area-decoration-circle.west { background: #f29100; }
+    .area-decoration-circle.expanded {
+      width: var(--expanded-circle-diameter);
+      background: conic-gradient(from -65deg, var(--area-wheel-colors));
+    }
+    .area-decoration-circle.west:not(.expanded) { background: #f29100; }
+
+    .area-wheel-labels {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 250ms ease;
+    }
+
+    .area-decoration-circle.expanded .area-wheel-labels {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .area-wheel-label {
+      position: absolute;
+      left: var(--label-x);
+      top: var(--label-y);
+      width: 32%;
+      padding: 2px;
+      color: #2c4992;
+      font-family: "Zen Maru Gothic", sans-serif;
+      font-size: clamp(25px, 4.4vw, 54px);
+      font-weight: 700;
+      line-height: 1.15;
+      text-align: center;
+      text-shadow: 1px 2px 3px #0005;
+      opacity: .78;
+      transform: translate(-50%, -50%) rotate(var(--label-angle));
+      transition: opacity 200ms ease, text-shadow 200ms ease;
+      pointer-events: auto;
+    }
+
+    .area-wheel-label.selected {
+      opacity: 1;
+      text-shadow: 0 0 8px #fff, 1px 2px 3px #0006;
+    }
 
     .area-decoration-center {
       position: absolute;
@@ -444,6 +485,17 @@
     }
 
     .area-decoration-circle.west .area-decoration-dot { background: #fff100; }
+
+    .area-decoration-dots {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 160ms ease, visibility 160ms ease;
+    }
+
+    .area-decoration-circle.expanded .area-decoration-dots {
+      opacity: 0;
+      visibility: hidden;
+    }
 
     .area-decoration-dot-one {
       left: 59%;
@@ -517,6 +569,7 @@
           <span class="area-decoration-dot area-decoration-dot-one"></span>
           <span class="area-decoration-dot area-decoration-dot-two"></span>
         </span>
+        <span id="areaWheelLabels" class="area-wheel-labels" aria-hidden="true"></span>
       </button>
     </div>
     <output id="areaName" class="area-name" aria-live="polite" hidden></output>
@@ -553,16 +606,136 @@
     const areaNameOutput = document.querySelector("#areaName");
     const areaDecorationCircle = document.querySelector("#areaDecorationCircle");
     const areaDecorationDots = document.querySelector("#areaDecorationDots");
+    const areaWheelLabels = document.querySelector("#areaWheelLabels");
     const resetHistoryButton = document.querySelector("#resetHistoryButton");
+    const areaWheelOrder = ["e", "g", "b", "i", "a", "h", "d", "f", "c"];
+    const AREA_WHEEL_STEP_DEGREES = 40;
+    const AREA_WHEEL_START_ANGLE = -45;
     let areaHistory = [];
+    let areaWheelRotation = 0;
+    let selectedWheelArea = areaWheelOrder.includes(currentArea) ? currentArea : areaWheelOrder[0];
+    let dragStartPointerAngle = null;
+    let dragStartWheelRotation = 0;
+    let didDragWheel = false;
+    let suppressCircleClickUntil = 0;
 
-    areaDecorationCircle.addEventListener("click", () => {
-      const isExpanded = areaDecorationCircle.classList.toggle("expanded");
-      areaDecorationCircle.setAttribute("aria-expanded", String(isExpanded));
-      areaDecorationCircle.setAttribute("aria-label", isExpanded ? "円を縮める" : "円を広げる");
-      areaNameOutput.classList.toggle("rotated", isExpanded);
-      areaNameOutput.classList.toggle("expanded", isExpanded);
+    const wheelColorStops = areaWheelOrder.map((areaKey, index) => {
+      const start = index * AREA_WHEEL_STEP_DEGREES;
+      const end = start + AREA_WHEEL_STEP_DEGREES;
+      const color = areaDisplayNames[areaKey].region === "西園" ? "#f29100" : "#fff100";
+      return `${color} ${start}deg ${end}deg`;
+    }).join(", ");
+    areaDecorationCircle.style.setProperty("--area-wheel-colors", wheelColorStops);
+
+    function setAreaWheelRotation(degrees) {
+      areaWheelRotation = degrees;
+      areaDecorationCircle.style.setProperty("--wheel-angle", `${degrees}deg`);
+    }
+
+    function setSelectedWheelArea(areaKey) {
+      selectedWheelArea = areaKey;
+      const selectedIndex = areaWheelOrder.indexOf(areaKey);
+      for (const label of areaWheelLabels.querySelectorAll(".area-wheel-label")) {
+        label.classList.toggle("selected", label.dataset.area === areaKey);
+      }
+
+      // エリア名の表示は選択に合わせますが、QR履歴や動物の解放状態は変更しません。
+      if (!areaNameOutput.hidden) {
+        const area = areaDisplayNames[areaKey];
+        areaNameOutput.querySelector(".area-name-icon").src = area.icon;
+        areaNameOutput.querySelector(".area-name-region").textContent = area.region;
+        areaNameOutput.querySelector(".area-name-title").textContent = area.name;
+        areaDecorationCircle.classList.toggle("west", area.region === "西園");
+      }
+      return selectedIndex;
+    }
+
+    areaWheelOrder.forEach((areaKey, index) => {
+      const area = areaDisplayNames[areaKey];
+      const angle = AREA_WHEEL_START_ANGLE + index * AREA_WHEEL_STEP_DEGREES;
+      const radians = angle * Math.PI / 180;
+      const label = document.createElement("span");
+      label.className = "area-wheel-label";
+      label.dataset.area = areaKey;
+      label.textContent = area.name;
+      label.style.setProperty("--label-x", `${50 + Math.cos(radians) * 37}%`);
+      label.style.setProperty("--label-y", `${50 + Math.sin(radians) * 37}%`);
+      label.style.setProperty("--label-angle", `${angle}deg`);
+      areaWheelLabels.append(label);
     });
+
+    areaDecorationCircle.addEventListener("click", event => {
+      // ドラッグ後にブラウザが発生させるclickで、円が閉じないようにします。
+      if (performance.now() < suppressCircleClickUntil) {
+        return;
+      }
+
+      if (areaDecorationCircle.classList.contains("expanded")) {
+        const selectedLabel = event.target.closest(".area-wheel-label");
+        if (selectedLabel) {
+          const selectedIndex = setSelectedWheelArea(selectedLabel.dataset.area);
+          setAreaWheelRotation(-selectedIndex * AREA_WHEEL_STEP_DEGREES);
+          return;
+        }
+
+        areaDecorationCircle.classList.remove("expanded");
+        areaDecorationCircle.setAttribute("aria-expanded", "false");
+        areaDecorationCircle.setAttribute("aria-label", "円を広げる");
+        areaWheelLabels.setAttribute("aria-hidden", "true");
+        areaNameOutput.classList.remove("rotated", "expanded");
+        return;
+      }
+
+      const selectedIndex = Math.max(0, areaWheelOrder.indexOf(selectedWheelArea));
+      setAreaWheelRotation(-selectedIndex * AREA_WHEEL_STEP_DEGREES);
+      areaDecorationCircle.classList.add("expanded");
+      areaDecorationCircle.setAttribute("aria-expanded", "true");
+      areaDecorationCircle.setAttribute("aria-label", "円を回転してエリアを選ぶ");
+      areaWheelLabels.setAttribute("aria-hidden", "false");
+      areaNameOutput.classList.add("rotated", "expanded");
+    });
+
+    function getPointerAngleFromCircle(event) {
+      const rect = areaDecorationCircle.getBoundingClientRect();
+      return Math.atan2(
+        event.clientY - (rect.top + rect.height / 2),
+        event.clientX - (rect.left + rect.width / 2)
+      ) * 180 / Math.PI;
+    }
+
+    areaDecorationCircle.addEventListener("pointerdown", event => {
+      if (!areaDecorationCircle.classList.contains("expanded") ||
+          event.target.closest(".area-decoration-center")) return;
+      dragStartPointerAngle = getPointerAngleFromCircle(event);
+      dragStartWheelRotation = areaWheelRotation;
+      didDragWheel = false;
+      areaDecorationCircle.style.transition = "none";
+      areaDecorationCircle.setPointerCapture(event.pointerId);
+    });
+
+    areaDecorationCircle.addEventListener("pointermove", event => {
+      if (dragStartPointerAngle === null) return;
+      const currentAngle = getPointerAngleFromCircle(event);
+      const delta = ((currentAngle - dragStartPointerAngle + 540) % 360) - 180;
+      if (Math.abs(delta) > 2) didDragWheel = true;
+      setAreaWheelRotation(dragStartWheelRotation + delta);
+    });
+
+    function finishAreaWheelDrag() {
+      if (dragStartPointerAngle === null) return;
+      dragStartPointerAngle = null;
+      areaDecorationCircle.style.transition = "";
+      if (!didDragWheel) return;
+
+      const areaCount = areaWheelOrder.length;
+      const selectedIndex = ((Math.round(-areaWheelRotation / AREA_WHEEL_STEP_DEGREES) % areaCount) + areaCount) % areaCount;
+      setAreaWheelRotation(-selectedIndex * AREA_WHEEL_STEP_DEGREES);
+      setSelectedWheelArea(areaWheelOrder[selectedIndex]);
+      suppressCircleClickUntil = performance.now() + 350;
+    }
+
+    areaDecorationCircle.addEventListener("pointerup", finishAreaWheelDrag);
+    areaDecorationCircle.addEventListener("pointercancel", finishAreaWheelDrag);
 
     function renderAreaName(areaKey) {
       const area = areaDisplayNames[areaKey];
@@ -590,6 +763,7 @@
       renderAreaName(currentArea);
       areaDecorationDots.hidden = false;
     }
+    setSelectedWheelArea(selectedWheelArea);
 
     // 同じブラウザで読み取ったエリアを、最初に訪れた順でA〜Iの最大9つまで保存します。
     try {
