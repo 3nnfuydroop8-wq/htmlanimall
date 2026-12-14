@@ -359,6 +359,12 @@
       color: #fff;
       font-size: clamp(16px, 2.5vw, 30px);
       line-height: 1.25;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+
+    .area-name.expanded .area-name-region {
+      opacity: 0;
+      visibility: hidden;
     }
 
     .area-name-title {
@@ -401,7 +407,7 @@
       position: absolute;
       left: 50%;
       top: 50%;
-      width: calc(var(--base-circle-diameter) / 2);
+      width: var(--base-circle-diameter);
       aspect-ratio: 1;
       border-radius: 50%;
       background: #fff;
@@ -542,6 +548,7 @@
       areaDecorationCircle.setAttribute("aria-expanded", String(isExpanded));
       areaDecorationCircle.setAttribute("aria-label", isExpanded ? "円を縮める" : "円を広げる");
       areaNameOutput.classList.toggle("rotated", isExpanded);
+      areaNameOutput.classList.toggle("expanded", isExpanded);
     });
 
     function renderAreaName(areaKey) {
