@@ -354,12 +354,18 @@
     }
 
     .area-name.rotated .area-name-copy {
-      animation: area-name-rotate-outward 600ms cubic-bezier(.2, .8, .2, 1) both;
+      animation: area-name-drop-then-rotate 900ms cubic-bezier(.2, .8, .2, 1) both;
     }
 
-    @keyframes area-name-rotate-outward {
-      from { transform: rotate(0deg) translateX(0); }
-      to { transform: rotate(-45deg) translateX(var(--area-name-outward-offset)); }
+    @keyframes area-name-drop-then-rotate {
+      0% {
+        transform: translateY(0) rotate(0deg);
+        animation-timing-function: linear;
+      }
+      2% { transform: translateY(50%) rotate(0deg); }
+      100% {
+        transform: rotate(-45deg) translateY(50%) translateX(var(--area-name-outward-offset));
+      }
     }
 
     .area-name-region {
