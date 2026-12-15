@@ -1048,18 +1048,17 @@
       );
     }
 
-    // QRごとの動物指定は後で行うため、今はどのエリアからでも17種類すべてを解放します。
-    const allAnimalIndexes = animals.map((_, index) => index);
+    // HTMLの動物配列の番号に合わせた、エリアごとの表示可能動物です。
     const areaAnimalIndexes = {
-      a: allAnimalIndexes,
-      b: allAnimalIndexes,
-      c: allAnimalIndexes,
-      d: allAnimalIndexes,
-      e: allAnimalIndexes,
-      f: allAnimalIndexes,
-      g: allAnimalIndexes,
-      h: allAnimalIndexes,
-      i: allAnimalIndexes
+      a: [0, 1, 2, 11],       // ネズミ、うさぎ、鶏、うま
+      b: [12, 13, 16],        // カバ、サイ、キリン
+      c: [3, 14],             // アザラシ、ホッキョクグマ
+      d: [7],                 // くま
+      e: [4, 6],              // ワオキツネザル、ペンギン
+      f: [9, 10],             // トラ、ゴリラ
+      g: [5],                 // ワニ
+      h: [15],                // ゾウ
+      i: [8]                  // パンダ
     };
 
     function getAvailableAnimalIndexes() {
