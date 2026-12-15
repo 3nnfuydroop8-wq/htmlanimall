@@ -339,10 +339,17 @@
       border-radius: 50%;
       background: #fff;
       opacity: .48;
+      transform: scale(1);
+      transition: opacity 220ms ease, transform 220ms ease;
     }
 
     .animal-count-dot.active {
       opacity: 1;
+    }
+
+    .animal-count-dot.active.consumed {
+      opacity: 0;
+      transform: scale(.2);
     }
 
     .animal-count-dots[hidden] {
@@ -502,7 +509,7 @@
 
     .area-decoration-circle.expanded {
       width: var(--expanded-circle-diameter);
-      background: conic-gradient(from -65deg, var(--area-wheel-colors));
+      background: conic-gradient(from var(--area-wheel-start-angle, 25deg), var(--area-wheel-colors));
     }
     .area-decoration-circle.west:not(.expanded) { background: #f29100; }
 
@@ -517,6 +524,33 @@
     .area-decoration-circle.expanded .area-wheel-labels {
       opacity: 1;
       pointer-events: auto;
+    }
+
+    .area-wheel-region-labels {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 250ms ease;
+    }
+
+    .area-decoration-circle.expanded .area-wheel-region-labels {
+      opacity: 1;
+    }
+
+    .area-wheel-region-label {
+      position: absolute;
+      left: var(--region-x);
+      top: var(--region-y);
+      color: var(--region-color);
+      font-family: "Zen Maru Gothic", sans-serif;
+      font-size: clamp(16px, 2.8vw, 32px);
+      font-weight: 700;
+      line-height: 1.1;
+      writing-mode: vertical-rl;
+      white-space: nowrap;
+      text-shadow: 1px 2px 3px #0005;
+      transform: translate(-50%, -50%) rotate(var(--region-angle));
     }
 
     .area-wheel-label {
@@ -691,6 +725,7 @@
           <span class="area-decoration-dot area-decoration-dot-one"></span>
           <span class="area-decoration-dot area-decoration-dot-two"></span>
         </span>
+        <span id="areaWheelRegionLabels" class="area-wheel-region-labels" aria-hidden="true"></span>
         <span id="areaWheelLabels" class="area-wheel-labels" aria-hidden="true"></span>
       </button>
     </div>
@@ -731,6 +766,7 @@
     const areaDecorationDots = document.querySelector("#areaDecorationDots");
     const areaWheelLabels = document.querySelector("#areaWheelLabels");
     const areaWheelIcons = document.querySelector("#areaWheelIcons");
+    const areaWheelRegionLabels = document.querySelector("#areaWheelRegionLabels");
     const resetHistoryButton = document.querySelector("#resetHistoryButton");
     const areaWheelOrder = ["e", "g", "b", "i", "a", "h", "d", "f", "c"];
     const AREA_WHEEL_STEP_DEGREES = 40;
@@ -751,6 +787,11 @@
       return `${color} ${start}deg ${end}deg`;
     }).join(", ");
     areaDecorationCircle.style.setProperty("--area-wheel-colors", wheelColorStops);
+    // CSSのconic-gradientは12時を0度にするため、文字の開始角から90度補正します。
+    areaDecorationCircle.style.setProperty(
+      "--area-wheel-start-angle",
+      `${AREA_WHEEL_START_ANGLE + 90 - AREA_WHEEL_STEP_DEGREES / 2}deg`
+    );
 
     function setAreaWheelRotation(degrees) {
       areaWheelRotation = degrees;
@@ -802,6 +843,24 @@
       icon.style.setProperty("--icon-x", `${50 + Math.cos(radians) * 33}%`);
       icon.style.setProperty("--icon-y", `${50 + Math.sin(radians) * 33}%`);
       areaWheelIcons.append(icon);
+    });
+
+    [
+      { text: "東園", color: "#fff100", before: "d", after: "f" },
+      { text: "西園", color: "#f29100", before: "b", after: "i" }
+    ].forEach(region => {
+      const beforeIndex = areaWheelOrder.indexOf(region.before);
+      const afterIndex = areaWheelOrder.indexOf(region.after);
+      const angle = AREA_WHEEL_START_ANGLE + (beforeIndex + afterIndex) / 2 * AREA_WHEEL_STEP_DEGREES;
+      const radians = angle * Math.PI / 180;
+      const label = document.createElement("span");
+      label.className = "area-wheel-region-label";
+      label.textContent = region.text;
+      label.style.setProperty("--region-color", region.color);
+      label.style.setProperty("--region-x", `${50 + Math.cos(radians) * 43}%`);
+      label.style.setProperty("--region-y", `${50 + Math.sin(radians) * 43}%`);
+      label.style.setProperty("--region-angle", `${angle - 90}deg`);
+      areaWheelRegionLabels.append(label);
     });
 
     areaDecorationCircle.addEventListener("click", event => {
@@ -1520,12 +1579,28 @@
               const deltaX = dotRect.left + dotRect.width / 2 - (imageRect.left + imageRect.width / 2);
               const deltaY = dotRect.top + dotRect.height / 2 - (imageRect.top + imageRect.height / 2);
               const dotScale = Math.max(dotRect.width, dotRect.height) / Math.max(imageRect.width, imageRect.height);
+              const dotAnimation = dot.animate([
+                { transform: "scale(1)", opacity: 1 },
+                { transform: "scale(.2)", opacity: 0 }
+              ], {
+                duration: 360,
+                easing: "ease-in"
+              });
+              dotAnimation.onfinish = () => {
+                dot.classList.add("consumed");
+                dotAnimation.cancel();
+              };
               const animation = animal.animate([
                 {
                   transform: `translate(${deltaX}px, ${deltaY}px) scale(${dotScale})`,
-                  opacity: 0
+                  opacity: 1,
+                  filter: "brightness(0) invert(1) drop-shadow(0 7px 9px #17211665)"
                 },
-                { transform: "translate(0, 0) scale(1)", opacity: 1 }
+                {
+                  transform: "translate(0, 0) scale(1)",
+                  opacity: 1,
+                  filter: "brightness(1) invert(0) drop-shadow(0 7px 9px #17211665)"
+                }
               ], {
                 duration: 520,
                 easing: "cubic-bezier(.2, .8, .2, 1)"
@@ -1555,8 +1630,16 @@
             const deltaY = dotRect.top + dotRect.height / 2 - (imageRect.top + imageRect.height / 2);
             const dotScale = Math.max(dotRect.width, dotRect.height) / Math.max(imageRect.width, imageRect.height);
             const animation = animal.animate([
-              { transform: "translate(0, 0) scale(1)", opacity: 1 },
-              { transform: `translate(${deltaX}px, ${deltaY}px) scale(${dotScale})`, opacity: 0 }
+              {
+                transform: "translate(0, 0) scale(1)",
+                opacity: 1,
+                filter: "brightness(1) invert(0) drop-shadow(0 7px 9px #17211665)"
+              },
+              {
+                transform: `translate(${deltaX}px, ${deltaY}px) scale(${dotScale})`,
+                opacity: 0,
+                filter: "brightness(0) invert(1) drop-shadow(0 7px 9px #17211665)"
+              }
             ], {
               duration: 360,
               easing: "cubic-bezier(.4, 0, 1, 1)"
