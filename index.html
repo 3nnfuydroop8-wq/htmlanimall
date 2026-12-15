@@ -1109,6 +1109,9 @@
     const usesMobileAnimalRange = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 768;
     // スマホの表示エリア比が約63〜70%でも、最小動物まで選択できるよう判定位置を調整します。
     const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.065 : 0.04;
+    const TOP_ANIMAL_BOOST_START_OCCUPANCY = 0.14;
+    const GIRAFFE_OCCUPANCY_TARGET = 0.09;
+    const TOP_ANIMAL_PROGRESS_BOOST = usesMobileAnimalRange ? 0.075 : 0.045;
     const ANIMAL_STABLE_DURATION_MS = 1500;
     const WHITE_FLASH_HOLD_MS = 50;
     const WHITE_FLASH_FADE_OUT_MS = 310;
@@ -1494,9 +1497,17 @@
       const progress = 1 - occupancyProgress;
       smoothedPersonProgress += (progress - smoothedPersonProgress) * 0.08;
       // 実測値に使われない端を避けるため、判定位置だけ少し小さい動物側へ移します。
+      const smoothedOccupancy = MIN_PERSON_OCCUPANCY +
+        (1 - smoothedPersonProgress) * (MAX_PERSON_OCCUPANCY - MIN_PERSON_OCCUPANCY);
+      const topAnimalBlend = Math.max(0, Math.min(1,
+        (TOP_ANIMAL_BOOST_START_OCCUPANCY - smoothedOccupancy) /
+        (TOP_ANIMAL_BOOST_START_OCCUPANCY - GIRAFFE_OCCUPANCY_TARGET)
+      ));
+      // 画面比率9%前後でキリンに届くよう、大きい動物側だけ終盤を少し広げます。
+      const topAnimalBoost = topAnimalBlend * TOP_ANIMAL_PROGRESS_BOOST;
       const animalSelectionProgress = Math.max(
         0,
-        Math.min(1, smoothedPersonProgress - ANIMAL_SELECTION_PROGRESS_OFFSET)
+        Math.min(1, smoothedPersonProgress - ANIMAL_SELECTION_PROGRESS_OFFSET + topAnimalBoost)
       );
       let globalIndex = animals.length - 1;
       for (let i = 0; i < animals.length - 1; i++) {
