@@ -140,6 +140,62 @@
       pointer-events: none;
     }
 
+    .placeholder-toggle {
+      position: absolute;
+      left: max(14px, env(safe-area-inset-left));
+      top: max(12px, env(safe-area-inset-top));
+      width: 52px;
+      height: 30px;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .placeholder-toggle input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .placeholder-toggle-track {
+      position: absolute;
+      inset: 0;
+      border: 1px solid #ffffff70;
+      border-radius: 999px;
+      background: #152319c9;
+      backdrop-filter: blur(8px);
+      transition: background 180ms ease;
+      pointer-events: none;
+    }
+
+    .placeholder-toggle-track::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 180ms ease;
+    }
+
+    .placeholder-toggle input:checked + .placeholder-toggle-track {
+      background: #1961ae;
+    }
+
+    .placeholder-toggle input:checked + .placeholder-toggle-track::after {
+      transform: translateX(22px);
+    }
+
+    .placeholder-toggle input:focus-visible + .placeholder-toggle-track {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+    }
+
     button {
       color: #fff;
       background: #152319c9;
@@ -612,6 +668,10 @@
     <video id="source" autoplay playsinline muted></video>
 
     <div class="topbar">
+      <label class="placeholder-toggle">
+        <input type="checkbox" aria-label="機能未設定の切替スイッチ">
+        <span class="placeholder-toggle-track" aria-hidden="true"></span>
+      </label>
       <div id="cameraButtonGroup" class="camera-button-group">
         <button id="cameraButton" type="button" aria-label="カメラを開始">のぞいてみる</button>
         <img class="button-mascot button-mascot-gorilla" src="image/gorigori.png" alt="" aria-hidden="true">
