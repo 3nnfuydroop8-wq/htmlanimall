@@ -1996,7 +1996,7 @@
           for (let y = cropTop; y < cropBottom; y++) {
             for (let x = cropLeft; x < cropRight; x++) {
               const index = y * mask.width + x;
-              if (values[index] !== 0) visiblePersonPixels++;
+              if (values[index] === 0) visiblePersonPixels++;
             }
           }
           const displayScale = maskRect.scale;
