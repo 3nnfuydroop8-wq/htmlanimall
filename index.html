@@ -140,6 +140,61 @@
       pointer-events: none;
     }
 
+    #qrScanButton {
+      position: absolute;
+      z-index: 5;
+      left: max(14px, env(safe-area-inset-left));
+      top: max(14px, env(safe-area-inset-top));
+      width: min(25vw, 180px);
+      min-width: 92px;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      padding: 12px;
+      border: 2px solid #ffffffd9;
+      border-radius: 22px;
+      background: #152319d9;
+      color: #fff;
+      font-size: clamp(13px, 2.4vw, 19px);
+      font-weight: 800;
+      line-height: 1.35;
+      text-align: center;
+      box-shadow: 0 6px 20px #15231955;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    #qrScanButton[hidden], #qrScanner[hidden] { display: none; }
+
+    #qrScanner {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #07110de8;
+    }
+
+    .qr-scanner-panel {
+      width: min(100%, 560px);
+      display: grid;
+      gap: 14px;
+      text-align: center;
+    }
+
+    #qrVideo {
+      width: 100%;
+      max-height: 70dvh;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border: 2px solid #ffffffb8;
+      border-radius: 20px;
+      background: #000;
+    }
+
+    #qrScanStatus { min-height: 1.5em; margin: 0; }
+
     .placeholder-toggle {
       position: absolute;
       left: max(14px, env(safe-area-inset-left));
@@ -711,7 +766,16 @@
         <img class="button-mascot button-mascot-gorilla" src="image/gorigori.png" alt="" aria-hidden="true">
         <img class="button-mascot button-mascot-goat" src="image/kirikiri.png" alt="" aria-hidden="true">
       </div>
+      <button id="qrScanButton" type="button" hidden>エリアQRを<br>読み取る</button>
     </div>
+
+    <section id="qrScanner" hidden aria-label="エリアQR読み取り">
+      <div class="qr-scanner-panel">
+        <video id="qrVideo" autoplay playsinline muted></video>
+        <p id="qrScanStatus" role="status">エリアのQRコードをカメラに映してください</p>
+        <button id="qrScanClose" type="button">閉じる</button>
+      </div>
+    </section>
 
     <div class="stats-row">
       <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
@@ -745,6 +809,7 @@
     const pageParams = new URLSearchParams(location.search);
     const unityWsOverride = pageParams.get("unityWs");
     const currentArea = pageParams.get("area")?.trim().toLowerCase();
+    const isMainEntry = pageParams.get("entry")?.trim().toLowerCase() === "main" || pageParams.get("main") === "1";
     const qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const areaHistoryKey = "grasslandAnimalAreaHistory";
     const supportedAreas = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
@@ -1013,6 +1078,81 @@
     const ctx = canvas.getContext("2d", { alpha: true });
     const cameraButton = document.querySelector("#cameraButton");
     const cameraButtonGroup = document.querySelector("#cameraButtonGroup");
+    const qrScanButton = document.querySelector("#qrScanButton");
+    const qrScanner = document.querySelector("#qrScanner");
+    const qrVideo = document.querySelector("#qrVideo");
+    const qrScanStatus = document.querySelector("#qrScanStatus");
+    let qrStream = null;
+    let qrScanActive = false;
+
+    if (isMainEntry && !supportedAreas.includes(currentArea)) qrScanButton.hidden = false;
+
+    function closeQrScanner() {
+      qrScanActive = false;
+      qrScanner.hidden = true;
+      if (qrStream) qrStream.getTracks().forEach(track => track.stop());
+      qrStream = null;
+      qrVideo.srcObject = null;
+    }
+
+    function areaFromQrText(value) {
+      try {
+        const url = new URL(value, location.href);
+        const area = url.searchParams.get("area")?.trim().toLowerCase();
+        if (supportedAreas.includes(area)) return area;
+      } catch (error) {}
+      const match = value.trim().match(/^(?:area\s*[:=]\s*)?([a-i])$/i);
+      return match ? match[1].toLowerCase() : null;
+    }
+
+    async function startQrScanner() {
+      if (!("BarcodeDetector" in window)) {
+        qrScanStatus.textContent = "このブラウザーはQR読み取りに対応していません。Chromeなどをご利用ください。";
+        qrScanner.hidden = false;
+        return;
+      }
+      qrScanner.hidden = false;
+      qrScanActive = true;
+      qrScanStatus.textContent = "エリアのQRコードをカメラに映してください";
+      try {
+        qrStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        qrVideo.srcObject = qrStream;
+        await qrVideo.play();
+        const detector = new BarcodeDetector({ formats: ["qr_code"] });
+        const scan = async () => {
+          if (!qrScanActive || qrVideo.readyState < 2) return;
+          try {
+            const codes = await detector.detect(qrVideo);
+            const area = codes.map(code => areaFromQrText(code.rawValue || "")).find(Boolean);
+            if (area) {
+              qrScanActive = false;
+              const next = new URL(location.href);
+              next.searchParams.set("area", area);
+              next.searchParams.delete("entry");
+              next.searchParams.delete("main");
+              location.assign(next);
+              return;
+            }
+            if (codes.length) qrScanStatus.textContent = "エリアQRではありません。A〜IのエリアQRを読み取ってください。";
+          } catch (error) { console.warn("QRコードを読み取れませんでした。", error); }
+          if (qrScanActive) requestAnimationFrame(scan);
+        };
+        requestAnimationFrame(scan);
+      } catch (error) {
+        qrScanStatus.textContent = error.name === "NotAllowedError"
+          ? "カメラの使用を許可してください。"
+          : "外カメラを起動できませんでした。HTTPS接続とカメラ設定を確認してください。";
+        qrScanActive = false;
+        if (qrStream) qrStream.getTracks().forEach(track => track.stop());
+        qrStream = null;
+      }
+    }
+
+    qrScanButton.addEventListener("click", startQrScanner);
+    document.querySelector("#qrScanClose").addEventListener("click", closeQrScanner);
     const animal = document.querySelector("#animal");
     const animalWrap = document.querySelector(".animal-wrap");
     const animalCountDots = document.querySelector("#animalCountDots");
