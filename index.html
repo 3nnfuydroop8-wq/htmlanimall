@@ -1178,15 +1178,12 @@
       ["15girahu.png", "きりん"]
     ];
 
-    // 17種類をマスク進行度0〜1に配分し、ネズミ側とキリン側の端だけ少し広げます。
-    const animalRangeWeights = [0.7, 1.2, ...Array(14).fill(0.95), 1.8];
-    const totalAnimalRangeWeight = animalRangeWeights.reduce((sum, weight) => sum + weight, 0);
-    const animalProgressBoundaries = [0];
-    for (const weight of animalRangeWeights) {
-      animalProgressBoundaries.push(
-        animalProgressBoundaries[animalProgressBoundaries.length - 1] + weight / totalAnimalRangeWeight
-      );
+    // 両端の動物は4%未満と85%超、その間を残りの動物に均等配分します。
+    const animalProgressBoundaries = [0, 0];
+    for (let i = 1; i <= animals.length - 2; i++) {
+      animalProgressBoundaries.push(i / (animals.length - 2));
     }
+    animalProgressBoundaries.push(1);
 
     // HTMLの動物配列の番号に合わせた、エリアごとの表示可能動物です。
     const areaAnimalIndexes = {
@@ -1243,15 +1240,8 @@
 
     renderAnimalCountDots();
 
-    const MIN_PERSON_OCCUPANCY = 0.02;
+    const MIN_PERSON_OCCUPANCY = 0.04;
     const MAX_PERSON_OCCUPANCY = 0.85;
-    const ANIMAL_SWITCH_HYSTERESIS = 0.025;
-    const usesMobileAnimalRange = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 768;
-    // スマホの表示エリア比が約63〜70%でも、最小動物まで選択できるよう判定位置を調整します。
-    const ANIMAL_SELECTION_PROGRESS_OFFSET = usesMobileAnimalRange ? 0.065 : 0.04;
-    const TOP_ANIMAL_BOOST_START_OCCUPANCY = 0.14;
-    const GIRAFFE_OCCUPANCY_TARGET = 0.09;
-    const TOP_ANIMAL_PROGRESS_BOOST = usesMobileAnimalRange ? 0.075 : 0.045;
     const ANIMAL_STABLE_DURATION_MS = 1500;
     const WHITE_FLASH_HOLD_MS = 50;
     const WHITE_FLASH_FADE_OUT_MS = 310;
@@ -1636,25 +1626,14 @@
       );
       const progress = 1 - occupancyProgress;
       smoothedPersonProgress += (progress - smoothedPersonProgress) * 0.08;
-      // 実測値に使われない端を避けるため、判定位置だけ少し小さい動物側へ移します。
-      const smoothedOccupancy = MIN_PERSON_OCCUPANCY +
-        (1 - smoothedPersonProgress) * (MAX_PERSON_OCCUPANCY - MIN_PERSON_OCCUPANCY);
-      const topAnimalBlend = Math.max(0, Math.min(1,
-        (TOP_ANIMAL_BOOST_START_OCCUPANCY - smoothedOccupancy) /
-        (TOP_ANIMAL_BOOST_START_OCCUPANCY - GIRAFFE_OCCUPANCY_TARGET)
-      ));
-      // 画面比率9%前後でキリンに届くよう、大きい動物側だけ終盤を少し広げます。
-      const topAnimalBoost = topAnimalBlend * TOP_ANIMAL_PROGRESS_BOOST;
-      const animalSelectionProgress = Math.max(
-        0,
-        Math.min(1, smoothedPersonProgress - ANIMAL_SELECTION_PROGRESS_OFFSET + topAnimalBoost)
-      );
-      let globalIndex = animals.length - 1;
-      for (let i = 0; i < animals.length - 1; i++) {
-        if (animalSelectionProgress < animalProgressBoundaries[i + 1]) {
-          globalIndex = i;
-          break;
-        }
+      const animalSelectionProgress = occupancyProgress;
+      let globalIndex;
+      if (occupancy < MIN_PERSON_OCCUPANCY) {
+        globalIndex = 0;
+      } else if (occupancy > MAX_PERSON_OCCUPANCY) {
+        globalIndex = animals.length - 1;
+      } else {
+        globalIndex = Math.min(animals.length - 2, 1 + Math.floor(occupancyProgress * (animals.length - 2)));
       }
       currentGlobalAnimalIndex = globalIndex;
       currentAnimalSelectionProgress = animalSelectionProgress;
@@ -1664,20 +1643,6 @@
       let index = [...availableIndexes].reverse().find(candidate => candidate <= globalIndex)
         ?? availableIndexes[0];
 
-      // 区切り付近でマスク面積が揺れても、すぐ前後の動物へ往復しないようにします。
-      if (selected >= 0 && index !== selected) {
-        if (
-          index > selected &&
-          animalSelectionProgress < animalProgressBoundaries[index] + ANIMAL_SWITCH_HYSTERESIS
-        ) {
-          index = selected;
-        } else if (
-          index < selected &&
-          animalSelectionProgress > animalProgressBoundaries[selected] - ANIMAL_SWITCH_HYSTERESIS
-        ) {
-          index = selected;
-        }
-      }
       updateBackground(smoothedPersonProgress);
       if (index === selected) return smoothedPersonProgress;
 
