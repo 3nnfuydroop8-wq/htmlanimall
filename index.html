@@ -1178,13 +1178,6 @@
       ["15girahu.png", "きりん"]
     ];
 
-    // 両端の動物は4%未満と85%超、その間を残りの動物に均等配分します。
-    const animalProgressBoundaries = [0, 0];
-    for (let i = 1; i <= animals.length - 2; i++) {
-      animalProgressBoundaries.push(i / (animals.length - 2));
-    }
-    animalProgressBoundaries.push(1);
-
     // HTMLの動物配列の番号に合わせた、エリアごとの表示可能動物です。
     const areaAnimalIndexes = {
       a: [0, 1, 2, 11],       // ネズミ、うさぎ、鶏、うま
@@ -1212,7 +1205,7 @@
     let segmenter;
     let lastFrame = 0;
     let selected = -1;
-    let currentGlobalAnimalIndex = 0;
+    let currentGlobalAnimalIndex = -1;
     let currentAnimalSelectionProgress = 0;
     let lastStatsUpdate = 0;
     let lastUnitySend = 0;
@@ -1239,6 +1232,26 @@
     }
 
     renderAnimalCountDots();
+
+    // ノイズ除去と切り替えの調整値
+    const MEDIAN_SAMPLE_COUNT = 5; // 中央値を取るフレーム数（奇数）
+    const MOVING_AVERAGE_WINDOW_MS = 500; // 移動平均の期間
+    const ANIMAL_HYSTERESIS = 0.01; // 境界の片側に設ける幅（1ポイント）
+    const recentOccupancies = [];
+    const medianHistory = [];
+
+    function filterOccupancy(value, now) {
+      recentOccupancies.push(value);
+      if (recentOccupancies.length > MEDIAN_SAMPLE_COUNT) recentOccupancies.shift();
+      const sorted = [...recentOccupancies].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+      medianHistory.push({ time: now, value: median });
+      while (medianHistory.length > 1 && medianHistory[0].time < now - MOVING_AVERAGE_WINDOW_MS) {
+        medianHistory.shift();
+      }
+      return medianHistory.reduce((sum, sample) => sum + sample.value, 0) / medianHistory.length;
+    }
 
     const MIN_PERSON_OCCUPANCY = 0.04;
     const MAX_PERSON_OCCUPANCY = 0.85;
@@ -1635,6 +1648,18 @@
       } else {
         globalIndex = Math.min(animals.length - 2, 1 + Math.floor(occupancyProgress * (animals.length - 2)));
       }
+      // 各境界の両側に余裕を設け、境界付近での往復を抑えます。
+      if (currentGlobalAnimalIndex >= 0) {
+        const boundary = index => MIN_PERSON_OCCUPANCY +
+          (index - 1) * (MAX_PERSON_OCCUPANCY - MIN_PERSON_OCCUPANCY) / (animals.length - 2);
+        if (globalIndex > currentGlobalAnimalIndex &&
+            occupancy < boundary(currentGlobalAnimalIndex + 1) + ANIMAL_HYSTERESIS) {
+          globalIndex = currentGlobalAnimalIndex;
+        } else if (globalIndex < currentGlobalAnimalIndex &&
+                   occupancy > boundary(currentGlobalAnimalIndex) - ANIMAL_HYSTERESIS) {
+          globalIndex = currentGlobalAnimalIndex;
+        }
+      }
       currentGlobalAnimalIndex = globalIndex;
       currentAnimalSelectionProgress = animalSelectionProgress;
       const availableIndexes = getAvailableAnimalIndexes();
@@ -1830,6 +1855,9 @@
 
     async function startCamera() {
       cameraButton.disabled = true;
+      recentOccupancies.length = 0;
+      medianHistory.length = 0;
+      currentGlobalAnimalIndex = -1;
 
       if (typeof DeviceMotionEvent !== "undefined" &&
           typeof DeviceMotionEvent.requestPermission === "function") {
@@ -1966,9 +1994,11 @@
           }
           const displayScale = maskRect.scale;
           const pixelRatio = Math.min(devicePixelRatio || 1, 2);
-          const maskArea = Math.round(visiblePersonPixels * displayScale * displayScale / (pixelRatio * pixelRatio));
+          const rawMaskArea = visiblePersonPixels * displayScale * displayScale / (pixelRatio * pixelRatio);
           const displayArea = (w / pixelRatio) * (h / pixelRatio);
-          const maskPercent = displayArea ? (maskArea / displayArea) * 100 : 0;
+          const occupancy = filterOccupancy(displayArea ? rawMaskArea / displayArea : 0, now);
+          const maskArea = Math.round(occupancy * displayArea);
+          const maskPercent = occupancy * 100;
           const progress = updateFromPersonOccupancy(maskPercent / 100);
           sendUnityMetrics(now, { areaPx: maskArea, percent: maskPercent, progress });
           if (now - lastStatsUpdate > 200) {
