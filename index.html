@@ -195,8 +195,20 @@
 
     #qrScanStatus { min-height: 1.5em; margin: 0; }
 
+    #rearCameraPreview {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000;
+    }
+    #rearCameraPreview[hidden] { display: none; }
+
     .placeholder-toggle {
-      position: absolute;
+      position: fixed;
+      z-index: 30;
       left: max(14px, env(safe-area-inset-left));
       top: max(12px, env(safe-area-inset-top));
       width: 52px;
@@ -756,11 +768,12 @@
     </div>
     <video id="source" autoplay playsinline muted></video>
 
+    <video id="rearCameraPreview" autoplay playsinline muted hidden></video>
+    <label class="placeholder-toggle">
+      <input id="rearCameraToggle" type="checkbox" aria-label="外側カメラに切り替える">
+      <span class="placeholder-toggle-track" aria-hidden="true"></span>
+    </label>
     <div class="topbar">
-      <label class="placeholder-toggle">
-        <input type="checkbox" aria-label="機能未設定の切替スイッチ" checked>
-        <span class="placeholder-toggle-track" aria-hidden="true"></span>
-      </label>
       <div id="cameraButtonGroup" class="camera-button-group">
         <button id="cameraButton" type="button" aria-label="カメラを開始">のぞいてみる</button>
         <img class="button-mascot button-mascot-gorilla" src="image/gorigori.png" alt="" aria-hidden="true">
@@ -1202,6 +1215,76 @@
     }
 
     let stream;
+    let rearStream;
+    let rearCameraActive = false;
+    let cameraStarted = false;
+    const rearCameraToggle = document.querySelector("#rearCameraToggle");
+    const rearCameraPreview = document.querySelector("#rearCameraPreview");
+
+    async function openFrontCamera() {
+      const frontStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      try {
+        video.srcObject = frontStream;
+        await video.play();
+        return frontStream;
+      } catch (error) {
+        frontStream.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+        throw error;
+      }
+    }
+
+    rearCameraToggle.addEventListener("change", async () => {
+      rearCameraToggle.disabled = true;
+      cameraButton.disabled = true;
+      if (rearCameraToggle.checked) {
+        rearCameraActive = true;
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        video.srcObject = null;
+        try {
+          rearStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          rearCameraPreview.srcObject = rearStream;
+          rearCameraPreview.hidden = false;
+          await rearCameraPreview.play();
+        } catch (error) {
+          if (rearStream) rearStream.getTracks().forEach(track => track.stop());
+          rearStream = null;
+          rearCameraPreview.srcObject = null;
+          rearCameraPreview.hidden = true;
+          rearCameraToggle.checked = false;
+          alert(error.name === "NotAllowedError" ? "カメラの使用を許可してください。" : "外側カメラを起動できませんでした。");
+        }
+      }
+      if (!rearCameraToggle.checked) {
+        if (rearStream) rearStream.getTracks().forEach(track => track.stop());
+        rearStream = null;
+        rearCameraPreview.srcObject = null;
+        rearCameraPreview.hidden = true;
+        if (cameraStarted) {
+          try {
+            stream = await openFrontCamera();
+            recentOccupancies.length = 0;
+            medianHistory.length = 0;
+            currentGlobalAnimalIndex = -1;
+          } catch (error) {
+            cameraStarted = false;
+            cameraButtonGroup.classList.remove("hidden", "is-pressed");
+            alert("内側カメラを再開できませんでした。もう一度カメラを開始してください。");
+          }
+        }
+        rearCameraActive = false;
+      }
+      cameraButton.disabled = cameraStarted || rearCameraToggle.checked;
+      rearCameraToggle.disabled = false;
+    });
+
     let segmenter;
     let lastFrame = 0;
     let selected = -1;
@@ -1855,6 +1938,7 @@
 
     async function startCamera() {
       cameraButton.disabled = true;
+      rearCameraToggle.disabled = true;
       recentOccupancies.length = 0;
       medianHistory.length = 0;
       currentGlobalAnimalIndex = -1;
@@ -1889,17 +1973,7 @@
       }
 
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: "user",
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
-          audio: false
-        });
-
-        video.srcObject = stream;
-        await video.play();
+        stream = await openFrontCamera();
         cameraButtonGroup.classList.add("hidden");
 
         const { ImageSegmenter, FilesetResolver } = await import(
@@ -1921,6 +1995,7 @@
           outputConfidenceMasks: false
         });
 
+        cameraStarted = true;
         requestAnimationFrame(draw);
       } catch (error) {
         console.error(error);
@@ -1936,12 +2011,16 @@
 
         if (stream) {
           stream.getTracks().forEach(track => track.stop());
+          stream = null;
         }
+      } finally {
+        rearCameraToggle.disabled = false;
       }
     }
 
     function draw(now) {
-      if (!segmenter || video.readyState < 2) {
+      if (!cameraStarted) return;
+      if (rearCameraActive || !segmenter || video.readyState < 2) {
         requestAnimationFrame(draw);
         return;
       }
