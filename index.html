@@ -622,10 +622,10 @@
       position: fixed;
       inset: 0;
       z-index: 40;
-      padding: 0;
-      border: 0;
-      border-radius: 0;
+      --encyclopedia-header-height: calc(88px + env(safe-area-inset-top));
       background: #fff100;
+      color: #2c4992;
+      font-family: "Zen Maru Gothic", sans-serif;
       clip-path: circle(0 at 0% 100%);
       opacity: 0;
       pointer-events: none;
@@ -636,6 +636,112 @@
       opacity: 1;
       pointer-events: auto;
     }
+    .encyclopedia-header {
+      position: absolute;
+      z-index: 1;
+      inset: 0 0 auto;
+      height: var(--encyclopedia-header-height);
+      padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      background: #fff100;
+    }
+    .encyclopedia-back {
+      padding: 8px 4px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: inherit;
+      font: 700 24px/1.2 "Zen Maru Gothic", sans-serif;
+      backdrop-filter: none;
+      -webkit-tap-highlight-color: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .encyclopedia-back-arrow {
+      width: 26px;
+      height: 24px;
+      flex: none;
+    }
+    .encyclopedia-content {
+      position: absolute;
+      inset: var(--encyclopedia-header-height) 0 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .encyclopedia-region {
+      padding: 24px 0 32px;
+      background: #fff100;
+    }
+    .encyclopedia-region.west { background: #f5a200; }
+    .encyclopedia-region-title {
+      margin: 0;
+      padding: 0 20px 12px;
+      font-size: clamp(22px, 3vw, 32px);
+      text-align: center;
+    }
+    .encyclopedia-area-list {
+      margin: 0;
+      padding: 0 max(24px, env(safe-area-inset-right)) 0 max(48px, 7vw, env(safe-area-inset-left));
+      list-style: none;
+      font-size: clamp(18px, 2.6vw, 28px);
+      font-weight: 700;
+      line-height: 1.5;
+      text-align: left;
+    }
+    .encyclopedia-area-list > li { padding: 14px 0 28px; }
+    .encyclopedia-animal-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 18px 10px;
+      padding: 16px 0 0;
+      margin: 0;
+      list-style: none;
+    }
+    .encyclopedia-animal {
+      min-width: 0;
+      margin: 0;
+      text-align: center;
+      font-size: clamp(10px, 1.5vw, 17px);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    .encyclopedia-animal-visual {
+      display: block;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      isolation: isolate;
+    }
+    .encyclopedia-animal-visual::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: 50%;
+      background: #fff8a3;
+    }
+    .encyclopedia-region.west .encyclopedia-animal-visual::before {
+      background: #f8ba64;
+    }
+    .encyclopedia-animal-image,
+    .encyclopedia-animal-placeholder {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+    .encyclopedia-animal-placeholder {
+      display: grid;
+      place-items: center;
+      color: #2c4992;
+      font-size: clamp(9px, 1.1vw, 14px);
+    }
+    .encyclopedia-animal-name { display: block; padding-top: 6px; }
+
     @media (prefers-reduced-motion: reduce) {
       .encyclopedia-background { transition-duration: 1ms; }
     }
@@ -897,7 +1003,39 @@
       <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
       <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
     </div>
-    <button id="encyclopediaBackground" class="encyclopedia-background" type="button" aria-label="黄色い画面を閉じる"></button>
+    <section id="encyclopediaBackground" class="encyclopedia-background" aria-label="動物の図鑑" aria-hidden="true" inert>
+      <header class="encyclopedia-header">
+        <button id="encyclopediaBack" class="encyclopedia-back" type="button"><svg class="encyclopedia-back-arrow" viewBox="0 0 26 24" aria-hidden="true"><path d="M21 3 L5 12 L21 21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>戻る</span></button>
+      </header>
+      <div class="encyclopedia-content">
+        <section class="encyclopedia-region" aria-labelledby="encyclopediaEastTitle">
+          <h2 id="encyclopediaEastTitle" class="encyclopedia-region-title">東園</h2>
+          <ul class="encyclopedia-area-list">
+          <li>ゾウのすむ森</li>
+          <li>くまたちの丘</li>
+          <li>ゴリラ・トラのすむ森</li>
+          <li>ホッキョクグマとアザラシの海</li>
+          <li>日本の動物</li>
+          <li>プレーリーにすむ動物たち・世界のサル</li>
+          <li>夜の森・バク</li>
+          <li>キジ類・カワウソ・猛禽類</li>
+          <li>ツル・ヘビクイワシ・トキ</li>
+          </ul>
+        </section>
+        <section class="encyclopedia-region west" aria-labelledby="encyclopediaWestTitle">
+          <h2 id="encyclopediaWestTitle" class="encyclopedia-region-title">西園</h2>
+          <ul class="encyclopedia-area-list">
+          <li>パンダのもり</li>
+          <li>アフリカの動物</li>
+          <li>小獣館</li>
+          <li>子ども動物園 すてっぷ</li>
+          <li>アイアイのすむ森</li>
+          <li>両生爬虫類館</li>
+          <li>西園の鳥</li>
+          </ul>
+        </section>
+      </div>
+    </section>
     <div class="area-decoration">
       <button id="areaDecorationCircle" class="area-decoration-circle" type="button" aria-label="円を広げる" aria-expanded="false">
         <span class="area-decoration-center" aria-hidden="true"></span>
@@ -924,6 +1062,62 @@
 
   <script src="vendor/jsQR-1.4.0.js"></script>
   <script type="module">
+    // 画像が未用意の動物は「画像準備中」を表示します。
+    const encyclopediaAnimals = [
+      ["アジアゾウ"],
+      ["ツキノワグマ", "コツメカワウソ"],
+      ["コサンケイ", "ニシゴリラ", "トラ", "シロテナガザル"],
+      ["ホッキョクグマ", "ゼニガタアザラシ"],
+      ["ニホンカモシカ", "オオコノハズク", "シラコバト", "カラスバト", "ライチョウ", "コジュケイ", "コハクチョウ", "ニホンリス", "ルリカケス"],
+      ["ブラッザグエノン", "アビシニアコロブス", "ニホンザル", "ジェフロイクモザル", "アメリカバイソン", "オグロプレーリードッグ"],
+      ["スンダスローロリス", "デマレルーセットオオコウモリ", "アメリカバク"],
+      ["フクロウ", "カラスバト", "コシジロハゲワシ", "クマタカ", "オオワシ", "パラワンコクジャク", "コンドル", "シロフクロウ", "ユーラシアカワウソ"],
+      ["ホオアカトキ", "アフリカクロトキ", "ホオカザリヅル", "オグロヅル", "ヘビクイワシ", "タンチョウ"],
+      ["ベニジュケイ", "ギンケイ", "キンケイ", "レッサーパンダ", "ジャイアントパンダ"],
+      ["キリン", "クロサイ", "カバ", "コビトカバ"],
+      ["レッサースローロリス", "ワタボウシタマリン", "ショガラゴ", "オガサワラオオコウモリ", "ハリモグラ", "フサオネズミカンガルー", "マヌルネコ", "ケープハイラックス", "ツチブタ", "カヤネズミ", "クビワオオコウモリ", "ハダカデバネズミ"],
+      ["ウマ", "カイウサギ", "テンジクネズミ", "アフリカタテガミヤマアラシ", "アルパカ", "エミュー", "ミヤコドリ", "インカアジサシ", "シマスカンク", "ヤギ"],
+      ["ホウシャガメ", "クロキツネザル", "ワオキツネザル", "クロシロエリマキキツネザル", "アイアイ"],
+      ["アナカタマイマイ", "アジアアロワナ", "エメラルドツリーボア", "ビルマニシキヘビ", "アメリカドクトカゲ", "ミヤコカナヘビ", "ヨーロッパヘビトカゲ", "アオダイショウ", "マレーガビエル", "ニシアフリカガタワニ", "ニホンイシガメ", "トウキョウサンショウウオ", "オオサンショウウオ", "アカハライモリ", "アズマヒキガエル", "ヒガシニホンアマガエル", "ダルマガエル", "ガラパゴスゾウガメ", "イリエワニ"],
+      ["シジュウカラガン", "ハシビロコウ", "ベニイロフラミンゴ", "ケープペンギン", "ニホンコウノトリ"]
+    ];
+    const encyclopediaAnimalImages = {
+      "アジアゾウ": "Azou.png",
+      "ツキノワグマ": "Bkuma.png",
+      "ホッキョクグマ": "Chokkyoku.png",
+      "ゼニガタアザラシ": "Cazarasi.png"
+    };
+    document.querySelectorAll(".encyclopedia-area-list > li").forEach((area, index) => {
+      const grid = document.createElement("ul");
+      grid.className = "encyclopedia-animal-grid";
+      for (const name of encyclopediaAnimals[index]) {
+        const item = document.createElement("li");
+        item.className = "encyclopedia-animal";
+        const filename = encyclopediaAnimalImages[name];
+        let visual;
+        if (filename) {
+          visual = document.createElement("img");
+          visual.className = "encyclopedia-animal-image";
+          visual.src = `image/${filename}`;
+          visual.alt = "";
+          visual.loading = "lazy";
+        } else {
+          visual = document.createElement("span");
+          visual.className = "encyclopedia-animal-placeholder";
+          visual.textContent = "画像準備中";
+        }
+        const label = document.createElement("span");
+        label.className = "encyclopedia-animal-name";
+        label.textContent = name;
+        const visualWrap = document.createElement("span");
+        visualWrap.className = "encyclopedia-animal-visual";
+        visualWrap.append(visual);
+        item.append(visualWrap, label);
+        grid.append(item);
+      }
+      area.append(grid);
+    });
+
     const pageParams = new URLSearchParams(location.search);
     const unityWsOverride = pageParams.get("unityWs");
     let currentArea = pageParams.get("area")?.trim().toLowerCase();
@@ -959,7 +1153,13 @@
     let areaWheelRotation = 0;
     let selectedWheelArea = areaWheelOrder.includes(currentArea) ? currentArea : areaWheelOrder[0];
     const encyclopediaBackground = document.querySelector("#encyclopediaBackground");
-    encyclopediaBackground.addEventListener("click", () => encyclopediaBackground.classList.remove("open"));
+    const encyclopediaBack = document.querySelector("#encyclopediaBack");
+    encyclopediaBack.addEventListener("click", () => {
+      encyclopediaBackground.classList.remove("open");
+      encyclopediaBackground.setAttribute("aria-hidden", "true");
+      encyclopediaBackground.inert = true;
+      areaDecorationCircle.focus({ preventScroll: true });
+    });
     let dragStartX = 0;
     let dragStartY = 0;
     let dragStartPointerAngle = null;
@@ -1110,7 +1310,10 @@
         areaDecorationCircle.style.transition = "";
         setAreaWheelRotation(dragStartWheelRotation);
         suppressCircleClickUntil = performance.now() + 1000;
+        encyclopediaBackground.inert = false;
+        encyclopediaBackground.setAttribute("aria-hidden", "false");
         encyclopediaBackground.classList.add("open");
+        encyclopediaBack.focus({ preventScroll: true });
         return;
       }
       const currentAngle = getPointerAngleFromCircle(event);
