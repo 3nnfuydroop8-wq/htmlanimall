@@ -1288,7 +1288,9 @@
                 setSelectedWheelArea(area);
                 areaDecorationDots.hidden = false;
                 renderAnimalCountDots();
-                rearQrStatus.textContent = `エリア${area.toUpperCase()}を読み取りました。スイッチを戻してください。`;
+                // 読み取り後はトグルを解除し、通常のカメラ復帰処理を実行します。
+                rearCameraToggle.checked = false;
+                rearCameraToggle.dispatchEvent(new Event("change"));
                 return;
               }
               rearQrStatus.textContent = "エリアQRではありません。A〜IのエリアQRを読み取ってください。";
