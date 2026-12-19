@@ -221,6 +221,7 @@
       inset: 0;
       animation: scan-guide-breathe 3s ease-in-out infinite;
     }
+    .rear-scan-guide.is-detected .rear-scan-guide-inner { animation: none; }
     .rear-scan-corner {
       position: absolute;
       width: 25%;
@@ -1302,14 +1303,54 @@
     const rearCameraPreview = document.querySelector("#rearCameraPreview");
 
     const rearQrStatus = document.querySelector("#rearQrStatus");
+    const rearScanGuide = document.querySelector(".rear-scan-guide");
     const rearQrCanvas = document.createElement("canvas");
     const rearQrContext = rearQrCanvas.getContext("2d", { willReadFrequently: true });
     let rearQrFrame = null;
     let lastRearQrScan = 0;
+    let rearQrReturnTimer = null;
+    let rearGuideAnimation = null;
 
     function stopRearQrScan() {
       if (rearQrFrame !== null) cancelAnimationFrame(rearQrFrame);
       rearQrFrame = null;
+      clearTimeout(rearQrReturnTimer);
+      rearQrReturnTimer = null;
+      if (rearGuideAnimation) rearGuideAnimation.cancel();
+      rearGuideAnimation = null;
+      rearScanGuide.classList.remove("is-detected");
+    }
+
+    function animateQrDetection(location, imageWidth, imageHeight) {
+      const preview = rearCameraPreview.getBoundingClientRect();
+      const guide = rearScanGuide.getBoundingClientRect();
+      const points = [location.topLeftCorner, location.topRightCorner, location.bottomLeftCorner, location.bottomRightCorner];
+      // object-fit: cover による映像の拡大と中央の切り取りを補正します。
+      const scale = Math.max(preview.width / imageWidth, preview.height / imageHeight);
+      const offsetX = preview.left + (preview.width - imageWidth * scale) / 2;
+      const offsetY = preview.top + (preview.height - imageHeight * scale) / 2;
+      const xs = points.map(point => offsetX + point.x * scale);
+      const ys = points.map(point => offsetY + point.y * scale);
+      const left = Math.min(...xs), right = Math.max(...xs);
+      const top = Math.min(...ys), bottom = Math.max(...ys);
+      const padding = 12;
+      const dx = (left + right) / 2 - (guide.left + guide.width / 2);
+      const dy = (top + bottom) / 2 - (guide.top + guide.height / 2);
+      const scaleX = (right - left + padding * 2) / guide.width;
+      const scaleY = (bottom - top + padding * 2) / guide.height;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const duration = reducedMotion ? 100 : 600;
+      rearScanGuide.classList.add("is-detected");
+      rearGuideAnimation = rearScanGuide.animate([
+        { transform: "translate(-50%, -50%)" },
+        { transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})` }
+      ], { duration, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "forwards" });
+      rearQrReturnTimer = window.setTimeout(() => {
+        rearQrReturnTimer = null;
+        if (!rearCameraActive || !rearCameraToggle.checked) return;
+        rearCameraToggle.checked = false;
+        rearCameraToggle.dispatchEvent(new Event("change"));
+      }, duration + (reducedMotion ? 0 : 200));
     }
 
     function startRearQrScan() {
@@ -1350,9 +1391,8 @@
                 setSelectedWheelArea(area);
                 areaDecorationDots.hidden = false;
                 renderAnimalCountDots();
-                // 読み取り後はトグルを解除し、通常のカメラ復帰処理を実行します。
-                rearCameraToggle.checked = false;
-                rearCameraToggle.dispatchEvent(new Event("change"));
+                rearQrStatus.textContent = "QRコードを読み取りました";
+                animateQrDetection(code.location, image.width, image.height);
                 return;
               }
               rearQrStatus.textContent = "エリアQRではありません。A〜IのエリアQRを読み取ってください。";
