@@ -205,6 +205,40 @@
       background: #000;
     }
     #rearCameraPreview[hidden] { display: none; }
+    .rear-scan-guide {
+      position: fixed;
+      z-index: 11;
+      left: 50%;
+      top: 50%;
+      width: min(48vw, 65vh, 320px);
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    #rearCameraPreview[hidden] + .rear-scan-guide { display: none; }
+    .rear-scan-guide-inner {
+      position: absolute;
+      inset: 0;
+      animation: scan-guide-breathe 3s ease-in-out infinite;
+    }
+    .rear-scan-corner {
+      position: absolute;
+      width: 25%;
+      height: 25%;
+      border: 4px solid #fff;
+      border-radius: 4px;
+    }
+    .rear-scan-corner:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+    .rear-scan-corner:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+    .rear-scan-corner:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+    .rear-scan-corner:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+    @keyframes scan-guide-breathe {
+      0%, 100% { transform: scale(0.96); }
+      50% { transform: scale(1.04); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .rear-scan-guide-inner { animation: none; }
+    }
     #rearQrStatus {
       position: fixed;
       z-index: 11;
@@ -804,6 +838,12 @@
     <video id="source" autoplay playsinline muted></video>
 
     <video id="rearCameraPreview" autoplay playsinline muted hidden></video>
+    <div class="rear-scan-guide" aria-hidden="true">
+      <div class="rear-scan-guide-inner">
+        <span class="rear-scan-corner"></span><span class="rear-scan-corner"></span>
+        <span class="rear-scan-corner"></span><span class="rear-scan-corner"></span>
+      </div>
+    </div>
     <p id="rearQrStatus" role="status" aria-live="polite" hidden></p>
     <label class="placeholder-toggle">
       <input id="rearCameraToggle" type="checkbox" aria-label="外側カメラに切り替える">
