@@ -205,6 +205,22 @@
       background: #000;
     }
     #rearCameraPreview[hidden] { display: none; }
+    #rearQrStatus {
+      position: fixed;
+      z-index: 11;
+      left: 50%;
+      bottom: max(24px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 90%;
+      margin: 0;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #152319d9;
+      color: white;
+      text-align: center;
+    }
+    #rearQrStatus[hidden] { display: none; }
 
     .placeholder-toggle {
       position: fixed;
@@ -769,6 +785,7 @@
     <video id="source" autoplay playsinline muted></video>
 
     <video id="rearCameraPreview" autoplay playsinline muted hidden></video>
+    <p id="rearQrStatus" role="status" aria-live="polite" hidden></p>
     <label class="placeholder-toggle">
       <input id="rearCameraToggle" type="checkbox" aria-label="外側カメラに切り替える">
       <span class="placeholder-toggle-track" aria-hidden="true"></span>
@@ -818,10 +835,11 @@
 
   </main>
 
+  <script src="vendor/jsQR-1.4.0.js"></script>
   <script type="module">
     const pageParams = new URLSearchParams(location.search);
     const unityWsOverride = pageParams.get("unityWs");
-    const currentArea = pageParams.get("area")?.trim().toLowerCase();
+    let currentArea = pageParams.get("area")?.trim().toLowerCase();
     const isMainEntry = pageParams.get("entry")?.trim().toLowerCase() === "main" || pageParams.get("main") === "1";
     const qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const areaHistoryKey = "grasslandAnimalAreaHistory";
@@ -1221,6 +1239,71 @@
     const rearCameraToggle = document.querySelector("#rearCameraToggle");
     const rearCameraPreview = document.querySelector("#rearCameraPreview");
 
+    const rearQrStatus = document.querySelector("#rearQrStatus");
+    const rearQrCanvas = document.createElement("canvas");
+    const rearQrContext = rearQrCanvas.getContext("2d", { willReadFrequently: true });
+    let rearQrFrame = null;
+    let lastRearQrScan = 0;
+
+    function stopRearQrScan() {
+      if (rearQrFrame !== null) cancelAnimationFrame(rearQrFrame);
+      rearQrFrame = null;
+    }
+
+    function startRearQrScan() {
+      stopRearQrScan();
+      rearQrStatus.hidden = false;
+      if (typeof window.jsQR !== "function" || !rearQrContext) {
+        rearQrStatus.textContent = "QR読み取りを開始できませんでした。ページを再読み込みしてください。";
+        return;
+      }
+      rearQrStatus.textContent = "エリアのQRコードをカメラに映してください";
+      lastRearQrScan = 0;
+      const scan = now => {
+        rearQrFrame = null;
+        if (!rearCameraActive || !rearCameraToggle.checked) return;
+        if (now - lastRearQrScan >= 150 && rearCameraPreview.readyState >= 2 && rearCameraPreview.videoWidth) {
+          lastRearQrScan = now;
+          try {
+            const scale = Math.min(1, 960 / Math.max(rearCameraPreview.videoWidth, rearCameraPreview.videoHeight));
+            rearQrCanvas.width = Math.max(1, Math.round(rearCameraPreview.videoWidth * scale));
+            rearQrCanvas.height = Math.max(1, Math.round(rearCameraPreview.videoHeight * scale));
+            rearQrContext.drawImage(rearCameraPreview, 0, 0, rearQrCanvas.width, rearQrCanvas.height);
+            const image = rearQrContext.getImageData(0, 0, rearQrCanvas.width, rearQrCanvas.height);
+            const code = window.jsQR(image.data, image.width, image.height);
+            if (code) {
+              const area = areaFromQrText(code.data);
+              if (area) {
+                currentArea = area;
+                if (!areaHistory.includes(area)) {
+                  areaHistory.push(area);
+                  try {
+                    localStorage.setItem(areaHistoryKey, JSON.stringify(areaHistory));
+                  } catch (error) {
+                    console.warn("エリア履歴を保存できませんでした。", error);
+                  }
+                }
+                qrHistoryOutput.textContent = `読み取り履歴: ${areaHistory.join(", ")}`;
+                renderAreaName(area);
+                setSelectedWheelArea(area);
+                areaDecorationDots.hidden = false;
+                renderAnimalCountDots();
+                rearQrStatus.textContent = `エリア${area.toUpperCase()}を読み取りました。スイッチを戻してください。`;
+                return;
+              }
+              rearQrStatus.textContent = "エリアQRではありません。A〜IのエリアQRを読み取ってください。";
+            }
+          } catch (error) {
+            console.error("QRコードの読み取りに失敗しました。", error);
+            rearQrStatus.textContent = "QR読み取りを続けられませんでした。スイッチを入れ直してください。";
+            return;
+          }
+        }
+        rearQrFrame = requestAnimationFrame(scan);
+      };
+      rearQrFrame = requestAnimationFrame(scan);
+    }
+
     async function openFrontCamera() {
       const frontStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -1253,6 +1336,7 @@
           rearCameraPreview.srcObject = rearStream;
           rearCameraPreview.hidden = false;
           await rearCameraPreview.play();
+          startRearQrScan();
         } catch (error) {
           if (rearStream) rearStream.getTracks().forEach(track => track.stop());
           rearStream = null;
@@ -1263,6 +1347,8 @@
         }
       }
       if (!rearCameraToggle.checked) {
+        stopRearQrScan();
+        rearQrStatus.hidden = true;
         if (rearStream) rearStream.getTracks().forEach(track => track.stop());
         rearStream = null;
         rearCameraPreview.srcObject = null;
