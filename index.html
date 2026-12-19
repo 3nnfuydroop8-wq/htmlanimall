@@ -140,6 +140,19 @@
       pointer-events: none;
     }
 
+    .qr-start-prompt {
+      margin: 0;
+      padding: 0 24px;
+      color: #fff;
+      font-family: "Zen Maru Gothic", sans-serif;
+      font-size: clamp(18px, 3vw, 36px);
+      font-weight: 700;
+      text-align: center;
+      text-shadow: 0 2px 6px #0008;
+      pointer-events: none;
+    }
+    .qr-start-prompt[hidden] { display: none; }
+
     #qrScanButton {
       position: absolute;
       z-index: 5;
@@ -986,6 +999,7 @@
       </span>
     </label>
     <div class="topbar">
+      <p id="qrStartPrompt" class="qr-start-prompt">エリアのQRコードを読み込んでみよう</p>
       <button id="qrScanButton" type="button" hidden>エリアQRを<br>読み取る</button>
     </div>
 
@@ -1433,6 +1447,8 @@
     const video = document.querySelector("#source");
     const canvas = document.querySelector("#scene");
     const ctx = canvas.getContext("2d", { alpha: true });
+    const qrStartPrompt = document.querySelector("#qrStartPrompt");
+    qrStartPrompt.hidden = supportedAreas.includes(currentArea);
     const qrScanButton = document.querySelector("#qrScanButton");
     const qrScanner = document.querySelector("#qrScanner");
     const qrVideo = document.querySelector("#qrVideo");
@@ -1642,6 +1658,7 @@
               if (area) {
                 currentArea = area;
                 hasScannedArea = true;
+                qrStartPrompt.hidden = true;
                 qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
                 if (!areaHistory.includes(area)) {
                   areaHistory.push(area);
