@@ -227,8 +227,8 @@
       z-index: 30;
       left: max(14px, env(safe-area-inset-left));
       top: max(12px, env(safe-area-inset-top));
-      width: 52px;
-      height: 30px;
+      width: 120px;
+      height: 64px;
       pointer-events: auto;
       cursor: pointer;
     }
@@ -246,32 +246,51 @@
     .placeholder-toggle-track {
       position: absolute;
       inset: 0;
-      border: 1px solid #ffffff70;
       border-radius: 999px;
-      background: #152319c9;
-      backdrop-filter: blur(8px);
-      transition: background 180ms ease;
+      background: #c9caca;
       pointer-events: none;
     }
 
-    .placeholder-toggle-track::after {
+    .placeholder-toggle-track::before {
       content: "";
       position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 22px;
-      height: 22px;
+      top: 5px;
+      left: 61px;
+      width: 54px;
+      height: 54px;
       border-radius: 50%;
       background: #fff;
       transition: transform 180ms ease;
     }
 
-    .placeholder-toggle input:checked + .placeholder-toggle-track {
-      background: #fff100;
+    .toggle-icon {
+      position: absolute;
+      top: 16px;
+      width: 32px;
+      height: 32px;
+      background: center / contain no-repeat;
     }
 
-    .placeholder-toggle input:checked + .placeholder-toggle-track::after {
-      transform: translateX(22px);
+    .toggle-icon-qr {
+      left: 16px;
+      background-image: url("image/qrhaiiro.png");
+    }
+
+    .toggle-icon-person {
+      right: 16px;
+      background-image: url("image/hito.png");
+    }
+
+    .placeholder-toggle input:checked + .placeholder-toggle-track::before {
+      transform: translateX(-56px);
+    }
+
+    .placeholder-toggle input:checked + .placeholder-toggle-track .toggle-icon-qr {
+      background-image: url("image/qr.png");
+    }
+
+    .placeholder-toggle input:checked + .placeholder-toggle-track .toggle-icon-person {
+      background-image: url("image/hitohaiiiro.png");
     }
 
     .placeholder-toggle input:focus-visible + .placeholder-toggle-track {
@@ -788,7 +807,10 @@
     <p id="rearQrStatus" role="status" aria-live="polite" hidden></p>
     <label class="placeholder-toggle">
       <input id="rearCameraToggle" type="checkbox" aria-label="外側カメラに切り替える">
-      <span class="placeholder-toggle-track" aria-hidden="true"></span>
+      <span class="placeholder-toggle-track" aria-hidden="true">
+        <span class="toggle-icon toggle-icon-qr"></span>
+        <span class="toggle-icon toggle-icon-person"></span>
+      </span>
     </label>
     <div class="topbar">
       <div id="cameraButtonGroup" class="camera-button-group">
