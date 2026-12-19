@@ -1411,6 +1411,15 @@
       }
 
       areaHistory = [];
+      currentArea = null;
+      // URLに残ったエリアが再読み込み時に履歴へ復活しないようにします。
+      try {
+        const resetUrl = new URL(location.href);
+        resetUrl.searchParams.delete("area");
+        history.replaceState(history.state, "", resetUrl);
+      } catch (error) {
+        console.warn("URLのエリアを消去できませんでした。", error);
+      }
       updateEncyclopediaVisitedAreas();
       renderAnimalCountDots();
       try {
