@@ -665,7 +665,7 @@
       border-radius: 0;
       background: transparent;
       color: inherit;
-      font: 700 24px/1.2 "Zen Maru Gothic", sans-serif;
+      font: 700 20px/1.2 "Zen Maru Gothic", sans-serif;
       backdrop-filter: none;
       -webkit-tap-highlight-color: transparent;
       display: inline-flex;
@@ -1048,7 +1048,7 @@
         </section>
       </div>
     </section>
-    <div class="area-decoration">
+    <div id="areaDecoration" class="area-decoration" hidden>
       <button id="areaDecorationCircle" class="area-decoration-circle" type="button" aria-label="円を広げる" aria-expanded="false">
         <span class="area-decoration-center" aria-hidden="true"></span>
         <span id="areaWheelIcons" class="area-wheel-icons" aria-hidden="true"></span>
@@ -1154,6 +1154,8 @@
     };
     const qrHistoryOutput = document.querySelector("#qrHistory");
     const areaNameOutput = document.querySelector("#areaName");
+    const areaDecoration = document.querySelector("#areaDecoration");
+    areaDecoration.hidden = !supportedAreas.includes(currentArea);
     const areaDecorationCircle = document.querySelector("#areaDecorationCircle");
     const areaDecorationDots = document.querySelector("#areaDecorationDots");
     const areaWheelLabels = document.querySelector("#areaWheelLabels");
@@ -1658,6 +1660,7 @@
               if (area) {
                 currentArea = area;
                 hasScannedArea = true;
+                areaDecoration.hidden = false;
                 qrStartPrompt.hidden = true;
                 qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
                 if (!areaHistory.includes(area)) {
