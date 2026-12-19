@@ -1128,7 +1128,7 @@
     const unityWsOverride = pageParams.get("unityWs");
     let currentArea = pageParams.get("area")?.trim().toLowerCase();
     const isMainEntry = pageParams.get("entry")?.trim().toLowerCase() === "main" || pageParams.get("main") === "1";
-    const qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const areaHistoryKey = "grasslandAnimalAreaHistory";
     const supportedAreas = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
     const areaDisplayNames = {
@@ -1646,6 +1646,7 @@
               const area = areaFromQrText(code.data);
               if (area) {
                 currentArea = area;
+                qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
                 if (!areaHistory.includes(area)) {
                   areaHistory.push(area);
                   try {
@@ -1654,6 +1655,7 @@
                     console.warn("エリア履歴を保存できませんでした。", error);
                   }
                 }
+                notifyUnityQrScan(area, qrSessionId);
                 updateEncyclopediaVisitedAreas();
                 qrHistoryOutput.textContent = `読み取り履歴: ${areaHistory.join(", ")}`;
                 renderAreaName(area);
@@ -1754,6 +1756,7 @@
     let loggedUnitySend = false;
     let smoothedPersonProgress = 0;
     let unitySocket;
+    const pendingUnityQrScans = [];
     let animalChangeTimer;
     let animalTransitionAnimation = null;
     let animalStableSince = null;
@@ -2114,6 +2117,7 @@
         socket.addEventListener("open", () => {
           loggedUnitySend = false;
           console.info(`Unity WebSocket接続成功: ${UNITY_WS_URL}`);
+          flushUnityQrScans();
         });
 
         socket.addEventListener("message", event => {
@@ -2135,6 +2139,24 @@
         console.warn("Unity WebSocketに接続できません。2秒後に再試行します。", error);
         window.setTimeout(connectUnitySocket, 2000);
       }
+    }
+
+    function flushUnityQrScans() {
+      if (!unitySocket || unitySocket.readyState !== WebSocket.OPEN) return;
+      while (pendingUnityQrScans.length) {
+        try {
+          unitySocket.send(JSON.stringify(pendingUnityQrScans[0]));
+          pendingUnityQrScans.shift();
+        } catch (error) {
+          console.error("UnityへのQR通知に失敗しました。再接続後に再送します。", error);
+          break;
+        }
+      }
+    }
+
+    function notifyUnityQrScan(area, sessionId) {
+      pendingUnityQrScans.push({ type: "qrScanned", currentArea: area, qrSessionId: sessionId });
+      flushUnityQrScans();
     }
 
     function sendUnityMetrics(now, metrics) {
