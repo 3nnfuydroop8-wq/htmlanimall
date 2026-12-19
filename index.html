@@ -290,11 +290,12 @@
       content: "";
       position: absolute;
       top: 5px;
-      left: 61px;
+      left: 5px;
       width: 54px;
       height: 54px;
       border-radius: 50%;
       background: #fff;
+      box-shadow: 0 2px 5px #7f7471;
       transition: transform 180ms ease;
     }
 
@@ -307,17 +308,17 @@
     }
 
     .toggle-icon-qr {
-      left: 16px;
+      right: 16px;
       background-image: url("image/qrhaiiro.png");
     }
 
     .toggle-icon-person {
-      right: 16px;
+      left: 16px;
       background-image: url("image/hito.png");
     }
 
     .placeholder-toggle input:checked + .placeholder-toggle-track::before {
-      transform: translateX(-56px);
+      transform: translateX(56px);
     }
 
     .placeholder-toggle input:checked + .placeholder-toggle-track .toggle-icon-qr {
