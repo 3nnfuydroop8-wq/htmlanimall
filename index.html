@@ -740,6 +740,9 @@
       color: #2c4992;
       font-size: clamp(9px, 1.1vw, 14px);
     }
+    .encyclopedia-animal.is-unvisited .encyclopedia-animal-image {
+      filter: brightness(0) saturate(100%) invert(62%);
+    }
     .encyclopedia-animal-name { display: block; padding-top: 6px; }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1087,7 +1090,10 @@
       "ホッキョクグマ": "Chokkyoku.png",
       "ゼニガタアザラシ": "Cazarasi.png"
     };
+    // QRのエリア識別子がまだない区画は null として未訪問扱いにします。
+    const encyclopediaAreaKeys = ["h", "d", "f", "c", null, null, null, null, null, "i", "b", null, "a", "e", "g", null];
     document.querySelectorAll(".encyclopedia-area-list > li").forEach((area, index) => {
+      area.dataset.areaKey = encyclopediaAreaKeys[index] || "";
       const grid = document.createElement("ul");
       grid.className = "encyclopedia-animal-grid";
       for (const name of encyclopediaAnimals[index]) {
@@ -1386,6 +1392,15 @@
       }
     }
 
+    function updateEncyclopediaVisitedAreas() {
+      document.querySelectorAll(".encyclopedia-area-list > li").forEach(area => {
+        const visited = area.dataset.areaKey && areaHistory.includes(area.dataset.areaKey);
+        area.querySelectorAll(".encyclopedia-animal").forEach(animal => {
+          animal.classList.toggle("is-unvisited", !visited);
+        });
+      });
+    }
+    updateEncyclopediaVisitedAreas();
     qrHistoryOutput.textContent = `読み取り履歴: ${areaHistory.length ? areaHistory.join(", ") : "なし"}`;
 
     resetHistoryButton.addEventListener("click", () => {
@@ -1396,6 +1411,7 @@
       }
 
       areaHistory = [];
+      updateEncyclopediaVisitedAreas();
       renderAnimalCountDots();
       try {
         localStorage.removeItem(areaHistoryKey);
@@ -1629,6 +1645,7 @@
                     console.warn("エリア履歴を保存できませんでした。", error);
                   }
                 }
+                updateEncyclopediaVisitedAreas();
                 qrHistoryOutput.textContent = `読み取り履歴: ${areaHistory.join(", ")}`;
                 renderAreaName(area);
                 setSelectedWheelArea(area);
