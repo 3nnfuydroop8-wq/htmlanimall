@@ -986,11 +986,6 @@
       </span>
     </label>
     <div class="topbar">
-      <div id="cameraButtonGroup" class="camera-button-group">
-        <button id="cameraButton" type="button" aria-label="カメラを開始">のぞいてみる</button>
-        <img class="button-mascot button-mascot-gorilla" src="image/gorigori.png" alt="" aria-hidden="true">
-        <img class="button-mascot button-mascot-goat" src="image/kirikiri.png" alt="" aria-hidden="true">
-      </div>
       <button id="qrScanButton" type="button" hidden>エリアQRを<br>読み取る</button>
     </div>
 
@@ -1438,8 +1433,6 @@
     const video = document.querySelector("#source");
     const canvas = document.querySelector("#scene");
     const ctx = canvas.getContext("2d", { alpha: true });
-    const cameraButton = document.querySelector("#cameraButton");
-    const cameraButtonGroup = document.querySelector("#cameraButtonGroup");
     const qrScanButton = document.querySelector("#qrScanButton");
     const qrScanner = document.querySelector("#qrScanner");
     const qrVideo = document.querySelector("#qrVideo");
@@ -1567,6 +1560,8 @@
     let rearStream;
     let rearCameraActive = false;
     let cameraStarted = false;
+    let hasScannedArea = false;
+    let motionPermissionRequested = false;
     const rearCameraToggle = document.querySelector("#rearCameraToggle");
     const rearCameraPreview = document.querySelector("#rearCameraPreview");
 
@@ -1646,6 +1641,7 @@
               const area = areaFromQrText(code.data);
               if (area) {
                 currentArea = area;
+                hasScannedArea = true;
                 qrSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
                 if (!areaHistory.includes(area)) {
                   areaHistory.push(area);
@@ -1697,8 +1693,17 @@
 
     rearCameraToggle.addEventListener("change", async () => {
       rearCameraToggle.disabled = true;
-      cameraButton.disabled = true;
       if (rearCameraToggle.checked) {
+        // iPhoneではモーションの許可要求をユーザーの操作中に行う必要があります。
+        if (!motionPermissionRequested && typeof DeviceMotionEvent !== "undefined" &&
+            typeof DeviceMotionEvent.requestPermission === "function") {
+          motionPermissionRequested = true;
+          try {
+            DeviceMotionEvent.requestPermission().catch(error => console.warn("モーションの許可を取得できませんでした。", error));
+          } catch (error) {
+            console.warn("モーションの許可を取得できませんでした。", error);
+          }
+        }
         rearCameraActive = true;
         if (stream) stream.getTracks().forEach(track => track.stop());
         stream = null;
@@ -1736,13 +1741,14 @@
             currentGlobalAnimalIndex = -1;
           } catch (error) {
             cameraStarted = false;
-            cameraButtonGroup.classList.remove("hidden", "is-pressed");
-            alert("内側カメラを再開できませんでした。もう一度カメラを開始してください。");
+            alert("内側カメラを再開できませんでした。スイッチを入れ直してください。");
           }
+        } else if (hasScannedArea) {
+          rearCameraActive = false;
+          await startCamera();
         }
         rearCameraActive = false;
       }
-      cameraButton.disabled = cameraStarted || rearCameraToggle.checked;
       rearCameraToggle.disabled = false;
     });
 
@@ -2418,21 +2424,10 @@
     }
 
     async function startCamera() {
-      cameraButton.disabled = true;
       rearCameraToggle.disabled = true;
       recentOccupancies.length = 0;
       medianHistory.length = 0;
       currentGlobalAnimalIndex = -1;
-
-      if (typeof DeviceMotionEvent !== "undefined" &&
-          typeof DeviceMotionEvent.requestPermission === "function") {
-        try {
-          const permission = await DeviceMotionEvent.requestPermission();
-          if (permission !== "granted") console.info("ジャイロセンサーの使用が許可されませんでした。");
-        } catch (error) {
-          console.warn("ジャイロセンサーの許可を取得できませんでした。", error);
-        }
-      }
 
       if (typeof DeviceMotionEvent !== "undefined" && !gyroListenerAdded) {
         addEventListener("devicemotion", event => {
@@ -2455,7 +2450,6 @@
 
       try {
         stream = await openFrontCamera();
-        cameraButtonGroup.classList.add("hidden");
 
         const { ImageSegmenter, FilesetResolver } = await import(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"
@@ -2480,9 +2474,6 @@
         requestAnimationFrame(draw);
       } catch (error) {
         console.error(error);
-        cameraButton.disabled = false;
-        cameraButtonGroup.classList.remove("hidden");
-        cameraButtonGroup.classList.remove("is-pressed");
 
         alert(
           error.name === "NotAllowedError"
@@ -2735,10 +2726,6 @@
       requestAnimationFrame(draw);
     }
 
-    cameraButton.addEventListener("click", () => {
-      cameraButtonGroup.classList.add("is-pressed");
-      startCamera();
-    });
   </script>
 </body>
 </html>
