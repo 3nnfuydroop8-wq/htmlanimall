@@ -512,35 +512,29 @@
       opacity: 1;
     }
 
-    .mask-stats {
+    .camera-reset-button {
       position: absolute;
+      z-index: 5;
       right: max(14px, env(safe-area-inset-right));
       top: max(12px, env(safe-area-inset-top));
-      padding: 8px 11px;
-      color: #fff;
-      background: #152319bd;
-      border: 1px solid #ffffff30;
-      border-radius: 12px;
-      font-size: 12px;
-      line-height: 1.5;
-      font-variant-numeric: tabular-nums;
-      backdrop-filter: blur(10px);
-      pointer-events: none;
+      min-height: 44px;
+      padding: 9px 14px;
+      font-family: "Zen Maru Gothic", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
     }
 
     .stats-row {
       position: absolute;
       z-index: 2;
       right: max(14px, env(safe-area-inset-right));
-      top: max(12px, env(safe-area-inset-top));
+      top: calc(max(12px, env(safe-area-inset-top)) + 52px);
       display: flex;
       flex-direction: row-reverse;
       align-items: flex-start;
       gap: 8px;
       pointer-events: none;
     }
-
-    .stats-row .mask-stats { position: static; }
 
     .qr-history {
       position: static;
@@ -1011,8 +1005,8 @@
       </div>
     </section>
 
+    <button id="cameraResetButton" class="camera-reset-button" type="button">向きをリセット</button>
     <div class="stats-row">
-      <output id="maskStats" class="mask-stats" aria-live="polite">人物面積: -- px²<br>表示エリア比: --%</output>
       <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
     </div>
     <section id="encyclopediaBackground" class="encyclopedia-background" aria-label="動物の図鑑" aria-hidden="true" inert>
@@ -1529,7 +1523,6 @@
     const animal = document.querySelector("#animal");
     const animalWrap = document.querySelector(".animal-wrap");
     const animalCountDots = document.querySelector("#animalCountDots");
-    const maskStats = document.querySelector("#maskStats");
 
     const animals = [
       ["0rat.png", "ねずみ"],
@@ -1777,7 +1770,6 @@
     let selected = -1;
     let currentGlobalAnimalIndex = -1;
     let currentAnimalSelectionProgress = 0;
-    let lastStatsUpdate = 0;
     let lastUnitySend = 0;
     let loggedUnitySend = false;
     let smoothedPersonProgress = 0;
@@ -2220,6 +2212,21 @@
       }
     }
 
+    document.querySelector("#cameraResetButton").addEventListener("click", () => {
+      if (!unitySocket || unitySocket.readyState !== WebSocket.OPEN) {
+        alert("Unityに接続できていません。接続を確認してください。");
+        return;
+      }
+      try {
+        unitySocket.send(JSON.stringify({ type: "resetCameraOrientation" }));
+        // リセット前の時間を次の角速度の積分に含めないようにします。
+        lastUnitySend = performance.now();
+      } catch (error) {
+        console.error("向きのリセットを送信できませんでした。", error);
+        alert("向きのリセットを送信できませんでした。接続を確認してください。");
+      }
+    });
+
     connectUnitySocket();
 
     function updateFromPersonOccupancy(occupancy) {
@@ -2572,10 +2579,6 @@
           const maskPercent = occupancy * 100;
           const progress = updateFromPersonOccupancy(maskPercent / 100);
           sendUnityMetrics(now, { areaPx: maskArea, percent: maskPercent, progress });
-          if (now - lastStatsUpdate > 200) {
-            maskStats.innerHTML = `人物面積: ${maskArea.toLocaleString("ja-JP")} px²<br>表示エリア比: ${maskPercent.toFixed(1)}%`;
-            lastStatsUpdate = now;
-          }
           const pixels = maskCtx.createImageData(mask.width, mask.height);
 
           for (let i = 0; i < values.length; i++) {
