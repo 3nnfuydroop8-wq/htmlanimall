@@ -1062,7 +1062,7 @@
         <circle class="animal-unlock-gauge-progress" cx="50" cy="50" r="43" pathLength="100"></circle>
       </svg>
     </div>
-    <p id="animalLockHint" class="animal-lock-hint" aria-live="polite" hidden>画面を1秒長押しして判定を再開</p>
+    <p id="animalLockHint" class="animal-lock-hint" aria-live="polite" hidden>画面を長押しして固定を解除</p>
     <button id="cameraResetButton" class="camera-reset-button" type="button">向きをリセット</button>
     <div class="stats-row">
       <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
@@ -1836,6 +1836,7 @@
     let animalChangeTimer;
     let animalTransitionAnimation = null;
     let animalStableSince = null;
+    const stabilitySamples = [];
     let animationStartedAt = null;
     let animationPlayedForSelection = false;
     let animalSelectionLocked = false;
@@ -1866,6 +1867,7 @@
       animationStartedAt = null;
       animationPlayedForSelection = false;
       animalStableSince = performance.now();
+      stabilitySamples.length = 0;
       // 過去の値が再開直後の判定に残らないようにします。
       recentOccupancies.length = 0;
       medianHistory.length = 0;
@@ -1939,7 +1941,26 @@
 
     const MIN_PERSON_OCCUPANCY = 0.04;
     const MAX_PERSON_OCCUPANCY = 0.85;
-    const ANIMAL_STABLE_DURATION_MS = 2000;
+    const STABILITY_WINDOW_MS = 2500;
+    const STABILITY_MAX_RANGE = 0.07; // 表示エリア比の差が7ポイント以下
+    const STABILITY_MAX_SAMPLE_GAP_MS = 500;
+
+    function isPersonOccupancyStable(occupancy, now) {
+      const last = stabilitySamples[stabilitySamples.length - 1];
+      if (last && now - last.time > STABILITY_MAX_SAMPLE_GAP_MS) stabilitySamples.length = 0;
+      stabilitySamples.push({ time: now, value: occupancy });
+      const cutoff = now - STABILITY_WINDOW_MS;
+      // 窓の開始直前の値も残し、測定間隔をまたぐ変化を見落とさないようにします。
+      while (stabilitySamples.length > 1 && stabilitySamples[1].time <= cutoff) stabilitySamples.shift();
+      if (stabilitySamples[0].time > cutoff) return false;
+      let min = Infinity;
+      let max = -Infinity;
+      for (const sample of stabilitySamples) {
+        min = Math.min(min, sample.value);
+        max = Math.max(max, sample.value);
+      }
+      return max - min <= STABILITY_MAX_RANGE;
+    }
     const WHITE_FLASH_HOLD_MS = 50;
     const WHITE_FLASH_FADE_OUT_MS = 310;
     const WHITE_FLASH_DURATION_MS = WHITE_FLASH_HOLD_MS + WHITE_FLASH_FADE_OUT_MS;
@@ -2393,6 +2414,7 @@
       selected = index;
       renderAnimalCountDots(selected);
       animalStableSince = null;
+      stabilitySamples.length = 0;
       animationStartedAt = null;
       animationPlayedForSelection = false;
       morphFromPoints = null;
@@ -2662,20 +2684,6 @@
         const mask = result.categoryMask;
 
         if (mask) {
-          // 動物画像が表示された後、同じ選択のまま2秒経過したら演出を一度再生します。
-          if (
-            animalStableSince !== null &&
-            !animationPlayedForSelection &&
-            animal.classList.contains("show") &&
-            now - animalStableSince >= ANIMAL_STABLE_DURATION_MS
-          ) {
-            animationStartedAt = now;
-            animationPlayedForSelection = true;
-            animalSelectionLocked = true;
-            lockedAnimalIndex = selected;
-            animalLockHint.hidden = false;
-          }
-
           maskCanvas.width = mask.width;
           maskCanvas.height = mask.height;
           personCanvas.width = w;
@@ -2703,6 +2711,15 @@
           const maskArea = Math.round(occupancy * displayArea);
           const maskPercent = occupancy * 100;
           const progress = animalSelectionLocked ? smoothedPersonProgress : updateFromPersonOccupancy(maskPercent / 100);
+          // 動物の表示が落ち着いてから、2.5秒間の面積比の揺れを調べます。
+          if (!animalSelectionLocked && animalStableSince !== null && !animationPlayedForSelection &&
+              animal.classList.contains("show") && isPersonOccupancyStable(occupancy, now)) {
+            animationStartedAt = now;
+            animationPlayedForSelection = true;
+            animalSelectionLocked = true;
+            lockedAnimalIndex = selected;
+            animalLockHint.hidden = false;
+          }
           sendUnityMetrics(now, { areaPx: maskArea, percent: maskPercent, progress });
           const pixels = maskCtx.createImageData(mask.width, mask.height);
 
