@@ -87,6 +87,10 @@
       inset: 0;
       width: 100%;
       height: 100%;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     .composition-grid {
@@ -511,6 +515,24 @@
       transform: translateX(0);
       opacity: 1;
     }
+
+    .animal-lock-hint {
+      position: absolute;
+      z-index: 5;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      margin: 0;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: #152319c9;
+      color: #fff;
+      font: 700 clamp(12px, 2vw, 16px)/1.4 "Zen Maru Gothic", sans-serif;
+      text-align: center;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .animal-lock-hint[hidden] { display: none; }
 
     .camera-reset-button {
       position: absolute;
@@ -1005,6 +1027,7 @@
       </div>
     </section>
 
+    <p id="animalLockHint" class="animal-lock-hint" aria-live="polite" hidden>画面を1秒長押しして判定を再開</p>
     <button id="cameraResetButton" class="camera-reset-button" type="button">向きをリセット</button>
     <div class="stats-row">
       <output id="qrHistory" class="qr-history" aria-live="polite">読み取り履歴: なし</output>
@@ -1780,6 +1803,57 @@
     let animalStableSince = null;
     let animationStartedAt = null;
     let animationPlayedForSelection = false;
+    let animalSelectionLocked = false;
+    let lockedAnimalIndex = -1;
+    let longPressTimer = null;
+    let longPressPointer = null;
+    let longPressStartX = 0;
+    let longPressStartY = 0;
+    const animalLockHint = document.querySelector("#animalLockHint");
+
+    function cancelAnimalUnlockPress() {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+      longPressPointer = null;
+    }
+
+    function unlockAnimalSelection() {
+      animalSelectionLocked = false;
+      lockedAnimalIndex = -1;
+      animalLockHint.hidden = true;
+      animationStartedAt = null;
+      animationPlayedForSelection = false;
+      animalStableSince = performance.now();
+      // 過去の値が再開直後の判定に残らないようにします。
+      recentOccupancies.length = 0;
+      medianHistory.length = 0;
+    }
+
+    document.addEventListener("pointerdown", event => {
+      if (!animalSelectionLocked || rearCameraActive || !event.isPrimary ||
+          event.button !== 0 || event.target.closest("button, a, input, label, select, textarea, .encyclopedia-background")) return;
+      cancelAnimalUnlockPress();
+      longPressPointer = event.pointerId;
+      longPressStartX = event.clientX;
+      longPressStartY = event.clientY;
+      longPressTimer = window.setTimeout(() => {
+        cancelAnimalUnlockPress();
+        if (animalSelectionLocked && !rearCameraActive) unlockAnimalSelection();
+      }, 1000);
+    });
+    document.addEventListener("pointermove", event => {
+      if (event.pointerId === longPressPointer &&
+          Math.hypot(event.clientX - longPressStartX, event.clientY - longPressStartY) > 20) cancelAnimalUnlockPress();
+    });
+    document.addEventListener("pointerup", event => {
+      if (event.pointerId === longPressPointer) cancelAnimalUnlockPress();
+    });
+    document.addEventListener("pointercancel", event => {
+      if (event.pointerId === longPressPointer) cancelAnimalUnlockPress();
+    });
+    document.addEventListener("contextmenu", event => {
+      if (animalSelectionLocked && longPressPointer !== null) event.preventDefault();
+    });
     let gyroListenerAdded = false;
     let gyroRotationRate = { available: false, x: 0, y: 0, z: 0 };
 
@@ -2191,7 +2265,8 @@
         personPercent: Number(metrics.percent.toFixed(2)),
         progress: Number(metrics.progress.toFixed(3)),
         meterPercent: Number((metrics.progress * 100).toFixed(1)),
-        animalIndex: selected,
+        animalIndex: animalSelectionLocked ? lockedAnimalIndex : selected,
+        animalLocked: animalSelectionLocked,
         candidateAnimalIndex: currentGlobalAnimalIndex,
         animalProgress: currentAnimalSelectionProgress,
         currentArea,
@@ -2549,6 +2624,9 @@
           ) {
             animationStartedAt = now;
             animationPlayedForSelection = true;
+            animalSelectionLocked = true;
+            lockedAnimalIndex = selected;
+            animalLockHint.hidden = false;
           }
 
           maskCanvas.width = mask.width;
@@ -2577,7 +2655,7 @@
           const occupancy = filterOccupancy(displayArea ? rawMaskArea / displayArea : 0, now);
           const maskArea = Math.round(occupancy * displayArea);
           const maskPercent = occupancy * 100;
-          const progress = updateFromPersonOccupancy(maskPercent / 100);
+          const progress = animalSelectionLocked ? smoothedPersonProgress : updateFromPersonOccupancy(maskPercent / 100);
           sendUnityMetrics(now, { areaPx: maskArea, percent: maskPercent, progress });
           const pixels = maskCtx.createImageData(mask.width, mask.height);
 
